@@ -44,6 +44,8 @@ class Service(ui_pb2_grpc.UIServicer):
 
     def AskRule(self, conn, context):
         gid, title, why, match = who.classify(conn, self.groups)
+        if gid == "unknown":                      # each unknown program is its own entry (its own rule)
+            gid = "unknown:" + os.path.basename(conn.process_path)
         app = (who.app_for(conn) or (None,))[0] or os.path.basename(conn.process_path)
         decided = catalog.decisions().get(gid, {}).get("action")
         action = "deny" if decided == "deny" else "allow"
