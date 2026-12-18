@@ -5,7 +5,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk
-from . import catalog, listening
+from . import catalog, listening, splash
 
 
 def summarize(entries):
@@ -28,7 +28,7 @@ class Window(Adw.ApplicationWindow):
         header = Adw.HeaderBar(title_widget=Adw.ViewSwitcher(stack=self.stack, policy=Adw.ViewSwitcherPolicy.WIDE))
         view = Adw.ToolbarView(content=self.stack)
         view.add_top_bar(header)
-        self.set_content(view)
+        self.set_content(splash.wrap(view, "Porchlight"))
         self.out_page = Adw.PreferencesPage()
         self.in_page = Adw.PreferencesPage()
         self.stack.add_titled_with_icon(self.out_page, "out", "Out", "network-transmit-symbolic")
