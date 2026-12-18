@@ -1,5 +1,19 @@
 # Porchlight
 
+A phone firewall that stays out of the way, built on the [OpenSnitch](https://github.com/evilsocket/opensnitch)
+application firewall. **Version 0.2: allow until something is denied.**
+
+- Every new connection is **allowed** and written to a catalog; nothing waits for an answer.
+- The first time an app (or a group: your carrier, the system, Android apps) connects, a **swipe-down notification**
+  says so ("Firefox connected to example.com") with a **Deny** button.
+- The **Porchlight app** lists every app's connections (**Out**: where it went, how often, when; a switch per app) and
+  what listens on the phone (**In**). Switch an app off to deny it; the rule goes to OpenSnitch at once.
+
+Run: `sh install.sh` (root), then as the session user `systemctl --user enable --now porchlight` (the background
+part); open "Porchlight" from the app grid for the window. Code: `porchlight` (entry), `porchlightlib/` (who, catalog,
+rules, notify, service, window, listening). The 0.1 description (one card per group) follows for reference.
+
+
 Firewall approvals grouped by **who is asking**. Porchlight is a phone-friendly user interface for the
 [OpenSnitch](https://github.com/evilsocket/opensnitch) application firewall: instead of a pop-up for every program and
 address, it asks in plain words, once per group, and remembers the answer for the whole group.
