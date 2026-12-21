@@ -47,7 +47,30 @@ def service():
     server.start()
     print("porchlight %s listening on %s" % (VERSION, SOCKET), flush=True)
     watch_decisions(holder["svc"])
+    lost = watch_socket(path, loop)
     loop.run()
+    if lost:
+        server.stop(0)
+        sys.exit("porchlight: another firewall window took %s over; starting again to take it back" % path)
+
+
+def watch_socket(path, loop):
+    """OpenSnitch's own window replaces the socket when it is opened; the firewall would then ask it instead of us, and
+    nobody would see a prompt. Ends the service when that happens: systemd starts it again and it takes the socket back."""
+    from gi.repository import GLib
+    ours, lost = os.stat(path).st_ino, []
+
+    def tick():
+        try:
+            same = os.stat(path).st_ino == ours
+        except FileNotFoundError:
+            same = False
+        if not same:
+            lost.append(path)
+            loop.quit()
+        return same
+    GLib.timeout_add_seconds(5, tick)
+    return lost
 
 
 def watch_decisions(svc):
