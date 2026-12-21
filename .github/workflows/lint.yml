@@ -1,0 +1,11 @@
+# Shared lint (brysonwf/ci): small-files rule + personal-data check on what a push changes, ruff and shellcheck
+# (errors only) on the whole repo.
+name: lint
+on: [push, pull_request]
+jobs:
+  lint:
+    uses: brysonwf/ci/.github/workflows/lint.yml@main
+    with:
+      python: true
+      shell: true
+    secrets: inherit
