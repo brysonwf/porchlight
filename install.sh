@@ -3,7 +3,7 @@
 # Install Porchlight (root):
 #   sh install.sh   -> /usr/local/bin/porchlight, /usr/share/porchlight/porchlightlib, the app entry, and the
 #                      background part as a systemd user service for every user (OpenDuo's shell starts nothing
-#                      from ~/.config/autostart); opensnitch-ui's own autostart is switched off.
+#                      from ~/.config/autostart); opensnitch-ui leaves the menu and the autostart.
 # Needs: opensnitch (daemon), python3-opensnitch-ui (its protocol), python3-grpcio, gir1.2-adw-1.
 set -e
 D=$(cd "$(dirname "$0")" && pwd); R=${DESTDIR:-}
@@ -21,6 +21,9 @@ Icon=security-high
 Categories=Network;Security;
 X-Purism-FormFactor=Workstation;Mobile;
 EOT
+# one firewall window: OpenSnitch's own leaves the menu (its package stays, Porchlight speaks its protocol)
+printf '[Desktop Entry]\nType=Application\nName=OpenSnitch\nExec=opensnitch-ui\nIcon=opensnitch-ui\nNoDisplay=true\n' \
+    > "$R/usr/local/share/applications/opensnitch_ui.desktop"
 install -d "$R/usr/lib/systemd/user"
 cat > "$R/usr/lib/systemd/user/porchlight.service" << 'EOT'
 [Unit]
@@ -40,7 +43,9 @@ rm -f "$R/etc/xdg/autostart/porchlight.desktop"
 for h in /home/*; do
     [ -d "$h" ] || continue
     install -d "$h/.config/autostart"
-    printf '[Desktop Entry]\nType=Application\nName=OpenSnitch\nHidden=true\n' > "$h/.config/autostart/opensnitch_ui.desktop"
+    # with Exec: MATE's session ignores a hidden entry without one and starts the program after all
+    printf '[Desktop Entry]\nType=Application\nName=OpenSnitch\nExec=opensnitch-ui\nHidden=true\n' \
+        > "$h/.config/autostart/opensnitch_ui.desktop"
     chown -R "$(stat -c %U "$h"):" "$h/.config/autostart" 2>/dev/null || true
 done
 systemctl --global enable porchlight.service 2>/dev/null || true

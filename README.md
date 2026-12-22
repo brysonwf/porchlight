@@ -55,7 +55,7 @@ daemon's `Server.Address`).
 
 - **Android apps (Waydroid):** their traffic is forwarded from the container's bridge, not sent by a local program, so
   OpenSnitch does not see it. Planned: queue the bridge too and name the Android app from its user id.
-- Rules can be reviewed and removed with OpenSnitch's own UI (`opensnitch-ui`) or as files in `/etc/opensnitchd/rules`.
+- Rules can be reviewed and removed with OpenSnitch's own UI (`opensnitch-ui` in a terminal; the installer takes it out of the menu) or as files in `/etc/opensnitchd/rules`.
 
 ## License
 
