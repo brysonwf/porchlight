@@ -1,6 +1,7 @@
 """The Porchlight window: Out (apps and where they connect, newest first, Allow/Deny per app) and In (what listens
 on the phone). Reads the catalog the service writes; a switch writes the decision, the service pushes the rule."""
 import collections
+import os
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
@@ -21,14 +22,20 @@ def summarize(entries):
     return out
 
 
-class Window(Adw.ApplicationWindow):
+# On an X11 desktop (MATE) the desktop draws the title bar and its buttons; on a phone the app has its own.
+DESKTOP = bool(os.environ.get("DISPLAY")) and not os.environ.get("WAYLAND_DISPLAY")
+
+
+class Window(Gtk.ApplicationWindow if DESKTOP else Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Porchlight", default_width=360, default_height=720)
         self.stack = Adw.ViewStack()
         header = Adw.HeaderBar(title_widget=Adw.ViewSwitcher(stack=self.stack, policy=Adw.ViewSwitcherPolicy.WIDE))
+        header.set_show_start_title_buttons(not DESKTOP)
+        header.set_show_end_title_buttons(not DESKTOP)
         view = Adw.ToolbarView(content=self.stack)
         view.add_top_bar(header)
-        self.set_content(splash.wrap(view, "Porchlight"))
+        (self.set_child if DESKTOP else self.set_content)(splash.wrap(view, "Porchlight"))
         self.out_page = Adw.PreferencesPage()
         self.in_page = Adw.PreferencesPage()
         self.stack.add_titled_with_icon(self.out_page, "out", "Out", "network-transmit-symbolic")
