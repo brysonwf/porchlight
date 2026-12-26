@@ -17,7 +17,7 @@ scene = bpy.context.scene
 
 FLOOR, WALL_Z, W = 26, 138, 80                   # the porch floor, the front wall, half its width
 EAVE_H, EAVE_Z, EAVE_X = 105, 166, 97             # the roof's lower edge
-RIDGE_H, RIDGE_Z, RIDGE_X = 136, 104, 70          # and its ridge
+RIDGE_H, RIDGE_Z, RIDGE_X = 123.8, 128, 71        # and its ridge: seen by this camera its top is at y = 34, like the hard drive's
 
 WALL = scan("wall", "rough_wood", 1.5, (.94, .74, .56), .75, .12, .55, 1.2)
 SHAKE = scan("shake", "rough_wood", 1.3, (.94, .8, .68), .72, .24, .8, 1.25)
@@ -25,7 +25,7 @@ BEAM = scan("beam", "rough_wood", 1.5, (1, .74, .52), .95, .1, .5, 1.05)
 DECK = scan("deck", "rough_wood", 1.5, (.94, .78, .62), .8, .12, .5, 1.05)
 DOOR = scan("door", "rough_wood", 1.5, (1, .16, .1), .9, .06, .5, 1.05)
 BRICK = scan("brick", "rust_coarse_01", 1.4, (.72, .46, .4), .7, .2, .6, 1.3)
-BLACK, GLASS = plain("black", (.002, .002, .003), 1), plain("glass", (.02, .03, .045), .06)
+BLACK = plain("black", (.002, .002, .003), 1)
 IRON = plain("iron", (.03, .034, .04), .4, .8)
 
 
@@ -116,9 +116,9 @@ while h < 106:                                   # clapboards, each lapping over
 for a, b in ((-W, DX0 - 2), (DX1 + 2, W)):
     quad([(a, FLOOR, WALL_Z - .6), (b, FLOOR, WALL_Z - .6), (b, 107, WALL_Z - .6), (a, 107, WALL_Z - .6)], BLACK)
 for s in (-1, 1):                                # side walls
-    quad([(s * W, FLOOR, WALL_Z), (s * W, 100, WALL_Z), (s * W, 100, 50), (s * W, FLOOR, 50)], WALL)
+    quad([(s * W, FLOOR, WALL_Z), (s * W, 100, WALL_Z), (s * W, 88, 82), (s * W, FLOOR, 82)], WALL)
 for a, b in (((-34, 82), (62, 82)), ((-34, 82), (-34, 137)), ((62, 137), (62, 82))):           # the room behind it
-    quad([(a[0], FLOOR, a[1]), (b[0], FLOOR, b[1]), (b[0], 104, b[1]), (a[0], 104, a[1])], DECK, None)
+    quad([(a[0], FLOOR, a[1]), (b[0], FLOOR, b[1]), (b[0], 88 if b[1] == 82 else 104, b[1]), (a[0], 88 if a[1] == 82 else 104, a[1])], DECK)
 for i in range(8):                               # its floor runs across, or it would look like a shut door
     board((-34, FLOOR - 3, 84 + i * 7.6), (62, FLOOR - 3, 84 + i * 7.6), 7.3, 3, DECK, (0, 1, 0), None)
 for x in (DX0 - 3, DX1 + 3):
@@ -176,7 +176,8 @@ def slope(t, v, up=0):
 
 UP = (0, EAVE_Z - RIDGE_Z, RIDGE_H - EAVE_H)              # the way the front slope faces
 quad([slope(-1, 0, -1), slope(1, 0, -1), slope(1, 1, -1), slope(-1, 1, -1)], BLACK)
-ROWS = 11
+quad([(-RIDGE_X, RIDGE_H - 1, RIDGE_Z), (RIDGE_X, RIDGE_H - 1, RIDGE_Z), (W, 89, 80), (-W, 89, 80)], BLACK)      # the back, out of sight
+ROWS = 7
 for row in range(ROWS):                          # split shingles, row over row, every one in its place
     v, t = row / ROWS, -1
     while t < .995:
@@ -207,29 +208,30 @@ for i in range(7):                               # its clapboards, shorter towar
     h = -3 + i * 5
     half = min(w, (peak - h - 2) / .72)
     board(put((-half, h, 0)), put((half, h, 0)), 5.6, 1.4, WALL, (0, -.16, 1), bevel=.3)
-quad([put(q) for q in ((-8, 1, 2.2), (8, 1, 2.2), (8, 16, 2.2), (-8, 16, 2.2))], GLASS)
+quad([put(q) for q in ((-8, 1, 2.2), (8, 1, 2.2), (8, 16, 2.2), (-8, 16, 2.2))],
+     lamplight("attic", at(put((0, 7, 2.2))), .16, (1, .3, .03), (.7, .1, .006), 1.25))
 for x, wide in ((-9, 3), (0, 1.4), (9, 3)):
     board(put((x, 0, 2)), put((x, 17, 2)), wide, 1.8, BEAM, bevel=.3)
 for h, wide, half in ((0, 3, 11), (8.5, 1.4, 8), (17, 3, 11)):
     board(put((-half, h, 2)), put((half, h, 2)), wide, 2, BEAM, bevel=.3)
 for s in (-1, 1):
     n = Vector((s * .72, 1, 0))
-    under = [(0, peak + 1, 4), (s * (w + 4), peak + 1 - (w + 4) * .72, 4), (s * (w + 4), peak + 1 - (w + 4) * .72, -46), (0, peak + 1, -46)]
+    under = [(0, peak + 1, 4), (s * (w + 4), peak + 1 - (w + 4) * .72, 4), (s * (w + 4), peak + 1 - (w + 4) * .72, -31), (0, peak + 1, -31)]
     quad([put(q) for q in under], SHAKE)
     for i in range(5):                           # its roof: long shingles laid like the big one's
         a, b = (1 - (i + .1) / 5) * (w + 5), (1 - (i + 1.35) / 5) * (w + 5)
-        for k in range(5):
+        for k in range(4):
             z = 6 - k * 10 - (i % 2) * 1.5
             lo, hi = (put((s * a, peak + 2.6 - a * .72, z - 4.6)), put((s * max(b, 0), peak + 1.6 - max(b, 0) * .72, z - 4.6)))
             board(lo, hi, 9.6, 1.4, SHAKE, n, bevel=.3)
     board(put((0, peak + .4, 5)), put((s * (w + 5), peak + .4 - (w + 5) * .72, 5)), 3.8, 2, BEAM, bevel=.4)
-board(put((0, peak + 4, 7)), put((0, peak + 4, -46)), 4.6, 1.6, BEAM, (0, 1, 0), bevel=.6)
-for i in range(7):                               # bricks in their courses, and a cap
-    h, wide = 118 + i * 4.4, 9.5 if i == 6 else 7.5
+board(put((0, peak + 4, 7)), put((0, peak + 4, -32)), 4.6, 1.6, BEAM, (0, 1, 0), bevel=.6)
+for i in range(6):                               # bricks in their courses, and a cap
+    h, wide = 116 + i * 4.4, 9 if i == 5 else 7
     for j in range(3 if i % 2 else 2):
         edge = [-wide, -wide / 3, wide / 3, wide] if i % 2 else [-wide, 0, wide]
         lo, hi = -48 + edge[j] + .2, -48 + edge[j + 1] - .2
-        v = [(a, b, c) for a in (lo, hi) for b in (h, h + 4.1) for c in (113 - wide, 113 + wide)]
+        v = [(a, b, c) for a in (lo, hi) for b in (h, h + 4.1) for c in (136 - wide, 136 + wide)]
         add("brick", v, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)], BRICK, bevel=.4)
 
 # --- the porch light: a small caged lantern, tucked up under the roof ---
