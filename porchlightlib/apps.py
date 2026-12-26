@@ -1,9 +1,9 @@
-"""The rows of the "Apps that connected" list, from the catalog: a readable name, who installed the app, when it first
+"""The rows of the "Apps that connected" list, from the catalog: a readable name, where the app came from, when it first
 and last connected, how often and where to. No GTK in here."""
 import datetime, glob, gzip, os, re, subprocess, time
 from . import who
 
-YOU, SYSTEM, UNKNOWN = "You", "System", "Unknown"
+PHONE, LATER, UNKNOWN = "Phone", "Installed later", "Unknown"
 # programs without an app entry of their own, by the name people know them by
 NAMES = {"tailscaled": "Tailscale", "sshd": "SSH server", "ssh": "SSH", "syncthing": "Syncthing", "geoclue": "Location service",
          "systemd-resolved": "Name lookup (DNS)", "dnsmasq": "Name lookup (DNS)", "wpa_supplicant": "Wi-Fi",
@@ -48,16 +48,19 @@ def name_of(gid, title, path, app_name=None):
 
 
 def origin_of(gid, path, package=None):
-    """Who installed it. package: from packages(), or None when no package has the file."""
+    """Did it come with the phone's system? package: from packages(), or None when no package has the file."""
     if gid in ("carrier", "system"):
-        return SYSTEM
+        return PHONE
     if gid.startswith("unknown") and who.INTERPRETERS.match(os.path.basename(path)):
         return UNKNOWN
     if path.startswith(USER_DIRS):
-        return YOU
+        return LATER
     if package:
-        return SYSTEM if package[0] in OS_PRIORITIES or package[1] or package[3] else YOU
-    return SYSTEM if path.startswith(("/usr/", "/bin/", "/sbin/", "/lib")) else UNKNOWN
+        born = package[3]
+        if born is None:                        # not in the log: guess
+            born = package[0] in OS_PRIORITIES or package[1]
+        return PHONE if born else LATER
+    return PHONE if path.startswith(("/usr/", "/bin/", "/sbin/", "/lib")) else UNKNOWN
 
 
 def _run(*cmd):
@@ -116,7 +119,7 @@ def _app_entry(files):
 
 
 def packages(paths):
-    """path -> (priority, came along with another package, app name or None, came with the system) for the files Debian
+    """path -> (priority, came along with another package, app name or None, came with the system or None) for the files Debian
     packages own, or owned before they were removed. Asks dpkg, which is slow on a phone: not for the main loop."""
     ask = {}
     for p in paths:
@@ -133,8 +136,9 @@ def packages(paths):
     born = _run("stat", "-c", "%W", "/").strip()
     until = built_until(int(born) if born.isdigit() else 0)
     # a removed app: the log still has the package, if that is named like the program
-    gone = {p: ("", False, None, log[n] <= until) for p in paths for n in [os.path.basename(p)]
-            if p.startswith("/usr/") and p not in owner and n in log and not os.path.exists(p)}
+    with_system = {n: t <= until for n, t in log.items()} if until else {}
+    gone = {p: ("", False, None, with_system[n]) for p in paths for n in [os.path.basename(p)]
+            if p.startswith("/usr/") and p not in owner and n in with_system and not os.path.exists(p)}
     if not owner:
         return gone
     try:
@@ -145,7 +149,7 @@ def packages(paths):
     names = set(owner.values())
     prio = dict(line.split("\t") for line in _run("dpkg-query", "-W", "-f", "${Package}\t${Priority}\n", *names).splitlines())
     entry = {n: _app_entry(_run("dpkg-query", "-L", n).splitlines()) for n in names}
-    return {**gone, **{p: (prio.get(n, ""), n in auto, entry[n], n in log and log[n] <= until) for p, n in owner.items()}}
+    return {**gone, **{p: (prio.get(n, ""), n in auto, entry[n], with_system.get(n)) for p, n in owner.items()}}
 
 
 def ago(stamp, now=None):

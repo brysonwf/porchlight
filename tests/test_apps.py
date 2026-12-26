@@ -30,12 +30,13 @@ class Rows(unittest.TestCase):
 
     def test_origin(self):
         o = apps.origin_of
-        self.assertEqual(o("system", "/usr/bin/apt"), "System")
-        self.assertEqual(o("app:X", "/opt/x/x"), "You")
-        self.assertEqual(o("app:X", "/usr/bin/x", ("optional", False, None, False)), "You")
-        self.assertEqual(o("app:X", "/usr/bin/x", ("optional", False, None, True)), "System")
-        self.assertEqual(o("app:X", "/usr/bin/x", ("optional", True, None, False)), "System")
-        self.assertEqual(o("app:X", "/usr/bin/x", ("standard", False, None, False)), "System")
+        self.assertEqual(o("system", "/usr/bin/apt"), "Phone")
+        self.assertEqual(o("app:X", "/opt/x/x"), "Installed later")
+        self.assertEqual(o("app:X", "/usr/bin/x", ("optional", False, None, False)), "Installed later")
+        self.assertEqual(o("app:X", "/usr/bin/x", ("optional", False, None, True)), "Phone")
+        self.assertEqual(o("app:X", "/usr/bin/x", ("optional", True, None, None)), "Phone")
+        self.assertEqual(o("app:X", "/usr/bin/x", ("optional", True, None, False)), "Installed later")
+        self.assertEqual(o("app:X", "/usr/bin/x", ("standard", False, None, None)), "Phone")
         self.assertEqual(o("unknown:python3.13", "/usr/bin/python3.13", ("optional", True, None, False)), "Unknown")
         self.assertEqual(o("unknown:x", "/tmp/x"), "Unknown")
 
