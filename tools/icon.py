@@ -1,15 +1,15 @@
-"""Renders Porchlight's icon: a frightening old house, cold, black and crooked - and yet its porch light is on and its door stands
-open. Its outline is that of the other icons on the dock (the hard drive, Doorman): narrow above, wide below, a thick front,
-seen by the hard drive's camera. Blender as a Python module (pip install bpy), the scans named in icon_materials.py in tex/:
+"""Renders Porchlight's icon: an ancient porch that somebody looks after, square and sound, its wood worn and oiled. It is night,
+its door stands open, light falls out, and it shines between the slats of the shutters. Its outline is that of the other icons on the dock
+(the hard drive, Doorman): narrow above, wide below, a thick front, seen by the hard drive's camera. Blender as a Python module
+(pip install bpy), the scans named in icon_materials.py in tex/:
   python icon.py OUT.png [SAMPLES] [SIZE]      then  sh tools/icon.sh OUT.png
 Space, in pixels of the 256 pixel icon: x to the right, h up, z towards you; the front edge is z = 170."""
-import math, os, random, sys
+import math, random, sys
 import bpy
 from mathutils import Vector
 from icon_materials import lamplight, lit_glass, plain, scan
 
 OUT, SAMPLES, SIZE = sys.argv[1], int((sys.argv[2:] or [96])[0]), int((sys.argv[3:] or [1024])[0])
-LOOK = os.environ.get("ICON_LOOK", "")             # who is at home: "figure" behind the boards, "eyes" in it too, or nobody
 random.seed(5)
 R = random.uniform
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -19,28 +19,19 @@ FLOOR, WALL_Z, W = 26, 138, 80                   # the porch floor, the front wa
 EAVE_H, EAVE_Z, EAVE_X = 105, 166, 97             # the roof's lower edge
 RIDGE_H, RIDGE_Z, RIDGE_X = 136, 104, 70          # and its ridge
 
-OLD = scan("old", "rough_wood", 1.5, (.62, .68, .78), .5, .38, .55, 1.3)
-DECK = scan("deck", "rough_wood", 1.5, (.82, .76, .72), .62, .3, .8, 1.3)
-DOOR = scan("door", "rough_wood", 1.5, (1, .2, .13), .9, .15, 1, 1.2)
-NEWER = scan("newer", "rough_wood", 1.7, (1, .88, .72), 1.05, .2, .9, 1.2)
-TIN = scan("tin", "rusty_metal_04", .8, (.62, .68, .8), .8, .12, .7, 1, .55, (.25, .8))
-RUST = scan("rust", "rust_coarse_01", .9, (.95, .62, .48), .7, .1, 1, 1, .1, (.5, 1))
-BRICK = scan("brick", "rust_coarse_01", 1.4, (.6, .4, .38), .55, .35, .9, 1.4)
+WALL = scan("wall", "rough_wood", 1.5, (.94, .74, .56), .75, .12, .55, 1.2)
+SHAKE = scan("shake", "rough_wood", 1.3, (.94, .8, .68), .72, .24, .8, 1.25)
+BEAM = scan("beam", "rough_wood", 1.5, (1, .74, .52), .95, .1, .5, 1.05)
+DECK = scan("deck", "rough_wood", 1.5, (.94, .78, .62), .8, .12, .5, 1.05)
+DOOR = scan("door", "rough_wood", 1.5, (1, .16, .1), .9, .06, .5, 1.05)
+BRICK = scan("brick", "rust_coarse_01", 1.4, (.72, .46, .4), .7, .2, .6, 1.3)
 BLACK, GLASS = plain("black", (.002, .002, .003), 1), plain("glass", (.02, .03, .045), .06)
-EYES = plain("eyes", (1, .5, .2), .3, 0, .22)
 IRON = plain("iron", (.03, .034, .04), .4, .8)
 
 
 def at(p):
     x, h, z = p
     return Vector((x / 100, -z / 100, h / 100))
-
-
-def crooked(p):
-    """what stands on the porch leans a little, and the right side has sunk"""
-    x, h, z = p
-    up = max(0, h - FLOOR)
-    return x + up * .07 * math.sin(h / 23), h - .045 * x * min(1, up / 60), z
 
 
 def add(name, verts, faces, mat, uvs=None, smooth=False, bevel=0, thick=0):
@@ -67,7 +58,7 @@ def add(name, verts, faces, mat, uvs=None, smooth=False, bevel=0, thick=0):
     return o
 
 
-def board(a, b, width, thick, mat, face=(0, 0, 1), warp=crooked, bevel=.5, wobble=.25):
+def board(a, b, width, thick, mat, face=(0, 0, 1), warp=None, bevel=.6, wobble=.05):
     """a plank from a to b, its broad side looking toward `face`"""
     a, b = Vector(a), Vector(b)
     d = (b - a).normalized()
@@ -90,20 +81,13 @@ def board(a, b, width, thick, mat, face=(0, 0, 1), warp=crooked, bevel=.5, wobbl
     return add("board", verts, faces, mat, uvs, bevel=bevel)
 
 
-def quad(p, mat, warp=crooked):
+def quad(p, mat, warp=None):
     return add("quad", [warp(q) if warp else q for q in p], [tuple(range(len(p)))], mat)
 
 
 def nail(p):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=6, radius=.012, location=at(crooked(p)))
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=6, radius=.012, location=at(p))
     bpy.context.object.data.materials.append(IRON)
-
-
-def nailed(x0, h0, x1, h1, width, mat, z):
-    board((x0, h0, z), (x1, h1, z), width, 2, mat)
-    d = Vector((x1 - x0, h1 - h0)).normalized()
-    for x, h, s in ((x0, h0, 4), (x1, h1, -4)):
-        nail((x + d.x * s, h + d.y * s, z + 2.2))
 
 
 # --- the porch floor: the thick front every icon on the dock has ---
@@ -114,46 +98,34 @@ for i in range(9):                               # rounded lower corners, like t
 prof = [(-x, h) for x, h in prof[::-1]] + prof + [(94, FLOOR - 3), (-94, FLOOR - 3)]
 n = len(prof)
 add("slab", [(x, h, 170) for x, h in prof] + [(x, h, 40) for x, h in prof],
-    [tuple(range(n))] + [(i, i + n, (i + 1) % n + n, (i + 1) % n) for i in range(n)], OLD,
+    [tuple(range(n))] + [(i, i + n, (i + 1) % n + n, (i + 1) % n) for i in range(n)], BEAM,
     [(x / 260 + 3, h / 100) for x, h in prof] * 2, bevel=1)
-x = -83
-while x < 82:                                    # skirting boards between the rounded corners
-    w = min(R(9, 13), 83 - x)
-    board((x + w / 2, R(.3, 1.6), 169.6), (x + w / 2, FLOOR - 3, 169.6), w - .7, 1.8, OLD, warp=None, wobble=.12, bevel=.35)
-    x += w
-x = -94
-while x < 93:                                    # floor boards; two have fallen through
-    w = min(R(11, 14), 94 - x)
-    gone = {-1: (150, 161), 1: (146, 158)}.get(1 if 56 < x < 69 else -1 if -70 < x < -57 else 0)
-    for z0, z1 in ((60, gone[0]), (gone[1], 171.5)) if gone else ((60, 171.5 + R(-.6, .8)),):
-        board((x + w / 2, FLOOR - 3, z0), (x + w / 2 + R(-.3, .3), FLOOR - 3, z1), w - .9, 3, DECK, (0, 1, 0), None)
-    if gone:
-        quad([(x, FLOOR - 2.5, gone[0] - 4), (x + w, FLOOR - 2.5, gone[0] - 4), (x + w, FLOOR - 2.5, gone[1] + 4), (x, FLOOR - 2.5, gone[1] + 4)], BLACK, None)
-    x += w
+for i in range(14):                              # skirting boards between the rounded corners, under one long sill
+    board((-76.4 + i * 11.75, .6, 169.6), (-76.4 + i * 11.75, FLOOR - 8, 169.6), 11.2, 1.6, BEAM)
+board((-94, FLOOR - 5.6, 169.4), (94, FLOOR - 5.6, 169.4), 6.4, 3.4, BEAM, bevel=1)
+for i in range(16):                              # floor boards
+    board((-88 + i * 11.75, FLOOR - 3, 60), (-88 + i * 11.75, FLOOR - 3, 173), 11.3, 3, DECK, (0, 1, 0), bevel=.7)
 
 # --- the front wall ---
 DX0, DX1, TOP = -14, 36, 90                      # the doorway
-x = -W
-while x < W - 1:
-    w = min(R(9.5, 12.5), W - x)
-    if x < DX1 and x + w > DX0:                  # over the door only
-        board((x + w / 2, TOP, WALL_Z), (x + w / 2, 107, WALL_Z), w - .9, 2, OLD)
-    else:
-        board((x + w / 2, FLOOR + R(0, 1.5), WALL_Z + R(-.4, .4)), (x + w / 2, 107, WALL_Z + R(-.4, .4)), w - .9, 2, OLD)
-    x += w
+h = FLOOR + 4
+while h < 106:                                   # clapboards, each lapping over the one below
+    for a, b in ((-W, DX0 - 4), (DX1 + 4, W)) if h < TOP + 4 else ((-W, W),):
+        board((a, h, WALL_Z), (b, h, WALL_Z), 8.6, 2, WALL, (0, -.16, 1), bevel=.4)
+    h += 7.4
 for a, b in ((-W, DX0 - 2), (DX1 + 2, W)):
     quad([(a, FLOOR, WALL_Z - .6), (b, FLOOR, WALL_Z - .6), (b, 107, WALL_Z - .6), (a, 107, WALL_Z - .6)], BLACK)
 for s in (-1, 1):                                # side walls
-    quad([(s * W, FLOOR, WALL_Z), (s * W, 100, WALL_Z), (s * W, 100, 50), (s * W, FLOOR, 50)], OLD)
+    quad([(s * W, FLOOR, WALL_Z), (s * W, 100, WALL_Z), (s * W, 100, 50), (s * W, FLOOR, 50)], WALL)
 for a, b in (((-34, 82), (62, 82)), ((-34, 82), (-34, 137)), ((62, 137), (62, 82))):           # the room behind it
-    quad([(a[0], FLOOR, a[1]), (b[0], FLOOR, b[1]), (b[0], 104, b[1]), (a[0], 104, a[1])], NEWER, None)
+    quad([(a[0], FLOOR, a[1]), (b[0], FLOOR, b[1]), (b[0], 104, b[1]), (a[0], 104, a[1])], DECK, None)
 for i in range(8):                               # its floor runs across, or it would look like a shut door
-    board((-34, FLOOR - 3, 84 + i * 7.6), (62, FLOOR - 3, 84 + i * 7.6), 7, 3, NEWER, (0, 1, 0), None)
+    board((-34, FLOOR - 3, 84 + i * 7.6), (62, FLOOR - 3, 84 + i * 7.6), 7.3, 3, DECK, (0, 1, 0), None)
 for x in (DX0 - 3, DX1 + 3):
-    board((x, FLOOR, WALL_Z + 1.5), (x, TOP + 2, WALL_Z + 1.5), 6.5, 3, DECK)
-board((DX0 - 8, TOP + 3, WALL_Z + 1.5), (DX1 + 8, TOP + 1.5, WALL_Z + 1.5), 7, 3.5, DECK)
+    board((x, FLOOR, WALL_Z + 2), (x, TOP + 2, WALL_Z + 2), 7, 3.4, BEAM)
+board((DX0 - 9, TOP + 3, WALL_Z + 2), (DX1 + 9, TOP + 3, WALL_Z + 2), 7.5, 4, BEAM)
 
-board((DX0 - 4, FLOOR + 1, WALL_Z + 1), (DX1 + 4, FLOOR + 1, WALL_Z + 1), 9, 3.2, OLD, (0, 1, 0))         # the doorstep
+board((DX0 - 4, FLOOR + 1, WALL_Z + 1), (DX1 + 4, FLOOR + 1, WALL_Z + 1), 10, 3.4, BEAM, (0, 1, 0))         # the doorstep
 
 # the door, ajar: it opens inwards
 turn = math.radians(64)
@@ -165,51 +137,36 @@ for i in range(4):
 for h in (38, 72):
     board((DX0 + ux + nrm[0] * 1.8, h, WALL_Z + uz + nrm[2] * 1.8), (DX0 + ux * 46.5 + nrm[0] * 1.8, h, WALL_Z + uz * 46.5 + nrm[2] * 1.8), 7, 1.6, DOOR, nrm)
 
-# windows, smashed and boarded up; someone is at home
-def someone(cx, foot, size, z, eyes):
-    """body, shoulders and head, dark against the light, perhaps with a glint of eyes"""
-    before = random.getstate()                   # the rest of the house stays the same with or without them
-    head = [(4.1 * math.cos(math.radians(a)), 24 + 5.4 * math.sin(math.radians(a))) for a in range(0, 360, 20)]
-    for k, part in enumerate(([(-8, 0), (8, 0), (8, 13), (-8, 13)], [(-8, 13), (8, 13), (6.4, 16), (2.2, 18), (-2.2, 18), (-6.4, 16)],
-                              [(-2, 17), (2, 17), (2, 21), (-2, 21)], head)):
-        quad([(cx + x * size, foot + h * size, z + k * .05) for x, h in part], BLACK, None)
-    for x in (-1.5, 1.5) if eyes else ():
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=.0033 * size, location=at((cx + x * size, foot + 25.6 * size, z + .3)))
-        bpy.context.object.data.materials.append(EYES)
-    random.setstate(before)
-
-
-for cx, planks in ((-50, ((-69, 77, -31, 73, DECK), (-69, 48, -32, 52, DECK), (-67, 51, -33, 75, DECK))),
-                   (60, ((44, 74, 78, 79, DECK), (45, 73, 75, 49, DECK)))):
-    quad([(cx - 14, 45, WALL_Z + 2.3), (cx + 14, 45, WALL_Z + 2.3), (cx + 14, 80, WALL_Z + 2.3), (cx - 14, 80, WALL_Z + 2.3)],
-         lamplight("inside%d" % cx, at((cx + 3, 58, WALL_Z + 2.3)), .26, (1, .3, .03), (.4, .04, .002), .85))
-    if LOOK in ("figure", "eyes") and cx < 0:
-        someone(-54.5, 36.5, 1.15, WALL_Z + 2.6, LOOK == "eyes")
-    for x in (cx - 15.5, cx + 15.5):
-        board((x, 42, WALL_Z + 2), (x, 83, WALL_Z + 2), 5, 2.5, DECK)
-    for h in (43, 82):
-        board((cx - 18, h, WALL_Z + 2), (cx + 18, h, WALL_Z + 2), 5, 3, DECK)
-    for tri in (((-14, 45), (-14, 62), (-6, 45)), ((14, 45), (3, 45), (14, 56))):
-        quad([(cx + a, h, WALL_Z + 2.8) for a, h in tri], GLASS)
-    for i, (x0, h0, x1, h1, mat) in enumerate(planks):
-        nailed(x0, h0, x1, h1, 8, mat, WALL_Z + 5 + i * 1.6 * (i > 1))
-nailed(45, 34, 76, 37, 7.5, DECK, WALL_Z + 2.4)
+# windows with fitted shutters; someone is at home
+for cx in (-51, 61):
+    quad([(cx - 13, 45, WALL_Z + 2.3), (cx + 13, 45, WALL_Z + 2.3), (cx + 13, 80, WALL_Z + 2.3), (cx - 13, 80, WALL_Z + 2.3)],
+         lamplight("inside%d" % cx, at((cx, 60, WALL_Z + 2.3)), .26, (1, .3, .03), (.4, .04, .002), 1.1))
+    for x in (cx - 14.5, cx + 14.5):
+        board((x, 41, WALL_Z + 2), (x, 84, WALL_Z + 2), 4.6, 4, BEAM)
+    board((cx - 17, 83, WALL_Z + 2), (cx + 17, 83, WALL_Z + 2), 5, 4.2, BEAM)
+    board((cx - 18.5, 43, WALL_Z + 2), (cx + 18.5, 43, WALL_Z + 2), 4, 6.5, BEAM)                   # the sill
+    for i in range(5):                           # fitted slats, light between them
+        board((cx - 12.6, 48.6 + i * 7, WALL_Z + 3.6), (cx + 12.6, 48.6 + i * 7, WALL_Z + 3.6), 4.9, 1.4, WALL, bevel=.5)
 
 # --- the porch's posts and front beam ---
-for x, tip in ((-88, 6), (87, 6)):
-    board((x, FLOOR, 162), (x + tip, EAVE_H - x * .05, 162), 7.5, 7, DECK, warp=None)
-    s = -1 if x > 0 else 1
-    board((x + tip + s * 2, EAVE_H - 24, 164), (x + tip + s * 22, EAVE_H - 3, 164), 5, 4, DECK, warp=None)
+for s in (-1, 1):
+    x = s * 86
+    board((x, FLOOR, 160), (x, EAVE_H - 4, 160), 8, 8, BEAM, bevel=1.2)
+    board((x, FLOOR, 159), (x, FLOOR + 5, 159), 11, 10, BEAM, bevel=1)
+    board((x - s * 2, EAVE_H - 27, 162), (x - s * 21, EAVE_H - 6, 162), 5, 4.5, BEAM, bevel=1)
+    for a, h in ((4.2, EAVE_H - 24.5), (18.6, EAVE_H - 8.6)):                                        # the pegs that hold the brace
+        nail((x - s * a, h, 166.8))
+board((-93, EAVE_H - 6, 159), (93, EAVE_H - 6, 159), 8, 7, BEAM, bevel=1)
 
 
 # --- the roof: hipped, so its outline is the hard drive's ---
 def eave(t):
-    """along the lower edge, t from -1 to 1: it sags in the middle and has sunk at the right"""
-    return EAVE_X * t, EAVE_H - 4.5 * math.cos(t * math.pi / 2) - 5 * t, EAVE_Z
+    """along the lower edge, t from -1 to 1"""
+    return EAVE_X * t, EAVE_H, EAVE_Z
 
 
 def ridge(t):
-    return RIDGE_X * t - 2, RIDGE_H - 6 * math.cos(t * math.pi / 2) - 4 * t, RIDGE_Z
+    return RIDGE_X * t, RIDGE_H, RIDGE_Z
 
 
 def slope(t, v, up=0):
@@ -217,86 +174,63 @@ def slope(t, v, up=0):
     return tuple(p + (q - p) * v + (up if i == 1 else 0) for i, (p, q) in enumerate(zip(a, b)))
 
 
-def sheet(t0, t1, v0, v1, mat, lift=0, holes=(), ribs=21):
-    """corrugated tin on the front slope; holes: (t, v, size)"""
-    verts, faces, nu, nv = [], [], int(170 * (t1 - t0)), 26
-    for i in range(nu + 1):
-        t = t0 + (t1 - t0) * i / nu
-        for j in range(nv + 1):
-            verts.append(slope(t, v0 + (v1 - v0) * j / nv, lift + 1.2 * math.sin(t * math.pi * ribs)))
-    for i in range(nu):
-        for j in range(nv):
-            t, v = t0 + (t1 - t0) * (i + .5) / nu, v0 + (v1 - v0) * (j + .5) / nv
-            if any(math.hypot((t - a) * 1.25, v - b) < c * (1 + .3 * math.sin(5 * math.atan2(v - b, t - a) + a * 9)) for a, b, c in holes):
-                continue
-            k = i * (nv + 1) + j
-            faces.append((k, k + nv + 1, k + nv + 2, k + 1))
-    u0, w0 = R(0, 9), R(0, 9)
-    uvs = [(u0 + (t0 + (t1 - t0) * i / nu) * .95, w0 + (v0 + (v1 - v0) * j / nv) * .8) for i in range(nu + 1) for j in range(nv + 1)]
-    add("tin", verts, faces, mat, uvs, smooth=True, thick=.9)
-    for v in (.1, .52, .93):                     # screws
-        for k in range(int((t1 - t0) * ribs / 2)):
-            t = (math.floor(t0 * ribs / 2) + k + 1.25) * 2 / ribs
-            if t0 < t < t1 and v0 < v < v1 and not any(math.hypot((t - a) * 1.25, v - b) < c * 1.4 for a, b, c in holes):
-                bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=5, radius=.009, location=at(slope(t, v, lift + 1.7)))
-                bpy.context.object.data.materials.append(IRON)
-
-
-HOLE = ((-.52, .42, .13),)
-sheet(-1, -.2, -.03, 1.01, TIN, holes=HOLE)
-sheet(-.23, .3, -.045, 1.01, TIN, .8)
-sheet(.27, .62, -.02, 1.01, RUST, 0)
-sheet(.59, 1, -.04, 1.01, TIN, .8)
-quad([slope(-.72, .15, -5), slope(-.32, .15, -5), slope(-.32, .7, -5), slope(-.72, .7, -5)], BLACK, None)
-for t in (-.6, -.46):
-    board(slope(t, .05, -4), slope(t, .8, -4), 4, 2.5, NEWER, (0, 1, .5), None)
-for s in (-1, 1):                                # a cap along every edge
+UP = (0, EAVE_Z - RIDGE_Z, RIDGE_H - EAVE_H)              # the way the front slope faces
+quad([slope(-1, 0, -1), slope(1, 0, -1), slope(1, 1, -1), slope(-1, 1, -1)], BLACK)
+ROWS = 11
+for row in range(ROWS):                          # split shingles, row over row, every one in its place
+    v, t = row / ROWS, -1
+    while t < .995:
+        w = min(R(.055, .085), 1 - t)
+        w = 1 - t if 1 - t - w < .03 else w
+        m, wide = t + w / 2, w * (EAVE_X + (RIDGE_X - EAVE_X) * v) - .45
+        board(slope(m, v - .035 + R(-.006, .006), 2.4), slope(m, min(1, v + 1.5 / ROWS), .3), wide, 1.5, SHAKE, UP, bevel=.35)
+        t += w
+for s in (-1, 1):                                # a board along both edges and the ridge
     a, b = eave(s), ridge(s)
-    board((a[0], a[1] + 1.2, a[2]), (b[0], b[1] + 1.2, b[2]), 5.5, 1.4, TIN, (s * .5, 1, .5), None, wobble=.1)
-caps = [ridge(-1 + i / 4) for i in range(9)]
-for a, b in zip(caps, caps[1:]):
-    board((a[0], a[1] + .8, a[2]), (b[0] + .5, b[1] + .8, b[2]), 7, 1.8, TIN, (0, 1, .4), None, wobble=.1)
-rim = [eave(-1 + i / 4) for i in range(9)]
-for a, b in zip(rim, rim[1:]):                   # the board along the front
-    board((a[0], a[1] - 5, a[2] - 3), (b[0], b[1] - 5, b[2] - 3), 8, 3, DECK, (0, 0, 1), None, wobble=0, bevel=.3)
+    board((a[0], a[1] + 1, a[2] + 2), (b[0], b[1] + 2.5, b[2]), 6, 2.6, BEAM, (s * .3, 1, .5), bevel=.8)
+board((-RIDGE_X - 1, RIDGE_H + 1.5, RIDGE_Z + 3), (RIDGE_X + 1, RIDGE_H + 1.5, RIDGE_Z + 3), 7, 2.6, BEAM, (0, .5, 1), bevel=.8)
+board((-RIDGE_X - 1, RIDGE_H + 4.5, RIDGE_Z), (RIDGE_X + 1, RIDGE_H + 4.5, RIDGE_Z), 7, 2.2, BEAM, (0, 1, .1), bevel=.8)
+board((-EAVE_X, EAVE_H - 2.5, EAVE_Z - 2), (EAVE_X, EAVE_H - 2.5, EAVE_Z - 2), 6, 2.6, BEAM, bevel=.7)
 
-# --- two dormers and a chimney, each crooked its own way ---
-def dormer(cx, v, tip, w, tall, plank):
-    bx, bh, bz = slope(cx, v)
-    a = math.radians(tip)
-
-    def put(p):
-        x, h, z = p
-        return bx + x * math.cos(a) + h * math.sin(a), bh + h * math.cos(a) - x * math.sin(a), bz + z
-    peak = tall + w * .72
-    n = 5
-    for i in range(n):
-        x = -w + 2 * w * (i + .5) / n
-        board((x, -6, 0), (x, tall + (peak - tall) * (1 - abs(x) / w) - 1, 0), 2 * w / n - .7, 1.6, OLD, warp=put)
-    quad([(-w, -6, -.5), (w, -6, -.5), (w, tall, -.5), (0, peak, -.5), (-w, tall, -.5)], BLACK, put)
-    ww, h0, h1 = w * .5, tall * .2, tall * .95
-    quad([(-ww, h0, 2), (ww, h0, 2), (ww, h1, 2), (-ww, h1, 2)], BLACK, put)
-    quad([(-ww, h0, 2.3), (-ww * .1, h0, 2.3), (-ww, h0 + tall * .4, 2.3)], GLASS, put)
-    for x in (-ww - 1.2, ww + 1.2):
-        board((x, h0 - 2, 1.6), (x, h1 + 2, 1.6), 2.8, 1.8, DECK, warp=put)
-    for h in (h0 - 1, h1 + 1):
-        board((-ww - 3, h, 1.6), (ww + 3, h, 1.6), 2.8, 2, DECK, warp=put)
-    board((*plank[:2], 4), (*plank[2:], 4), 4.6, 1.5, NEWER, warp=put)
-    for s in (-1, 1):
-        verts = [(0, peak + 1.5, 6), (s * (w + 5), tall - 3.2, 6), (s * (w + 5), tall - 3.2, -46), (0, peak + 1.5, -46)]
-        add("top", [put(p) for p in verts], [(0, 1, 2, 3)], TIN, thick=1.4, bevel=.2)
-        board((0, peak - .5, 5), (s * (w + 4.5), tall - 5, 5), 3.4, 1.6, DECK, warp=put, wobble=.1)
+# --- a dormer and a chimney ---
+bx, bh, bz = slope(.2, .2)
+w, tall = 16.5, 14.5
+peak = tall + w * .72
 
 
-dormer(-.04, .34, 10, 17, 17, (-13, 17, 11, 6))
-dormer(.7, .46, -13, 11, 12, (-9, 5, 9, 12))
-for i in range(6):                               # shifted brick by brick
-    x, h = -46 + (0, .5, -.4, .6, 1.3, .8, 1.8, 1.4)[i] - i * .5, 112 + i * 4.6
-    for j in range(2):
-        q = x - 4.6 + j * 9.2 + (1.6 if i % 2 else -1.6)
-        lo, hi = (x - 9 if j == 0 else q - 4.6 + .3), (q + 4.6 - .3 if j == 0 else x + 9)
-        v = [(a, b, c) for a in (lo, hi) for b in (h, h + 4.3) for c in (92, 108)]
-        add("brick", v, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)], BRICK, bevel=.5)
+def put(p):
+    return bx + p[0], bh + p[1], bz + p[2]
+
+
+quad([put(q) for q in ((-w, -6, 0), (w, -6, 0), (w, tall, 0), (0, peak, 0), (-w, tall, 0))], BLACK)
+for i in range(7):                               # its clapboards, shorter towards the peak
+    h = -3 + i * 5
+    half = min(w, (peak - h - 2) / .72)
+    board(put((-half, h, 0)), put((half, h, 0)), 5.6, 1.4, WALL, (0, -.16, 1), bevel=.3)
+quad([put(q) for q in ((-8, 1, 2.2), (8, 1, 2.2), (8, 16, 2.2), (-8, 16, 2.2))], GLASS)
+for x, wide in ((-9, 3), (0, 1.4), (9, 3)):
+    board(put((x, 0, 2)), put((x, 17, 2)), wide, 1.8, BEAM, bevel=.3)
+for h, wide, half in ((0, 3, 11), (8.5, 1.4, 8), (17, 3, 11)):
+    board(put((-half, h, 2)), put((half, h, 2)), wide, 2, BEAM, bevel=.3)
+for s in (-1, 1):
+    n = Vector((s * .72, 1, 0))
+    under = [(0, peak + 1, 4), (s * (w + 4), peak + 1 - (w + 4) * .72, 4), (s * (w + 4), peak + 1 - (w + 4) * .72, -46), (0, peak + 1, -46)]
+    quad([put(q) for q in under], SHAKE)
+    for i in range(5):                           # its roof: long shingles laid like the big one's
+        a, b = (1 - (i + .1) / 5) * (w + 5), (1 - (i + 1.35) / 5) * (w + 5)
+        for k in range(5):
+            z = 6 - k * 10 - (i % 2) * 1.5
+            lo, hi = (put((s * a, peak + 2.6 - a * .72, z - 4.6)), put((s * max(b, 0), peak + 1.6 - max(b, 0) * .72, z - 4.6)))
+            board(lo, hi, 9.6, 1.4, SHAKE, n, bevel=.3)
+    board(put((0, peak + .4, 5)), put((s * (w + 5), peak + .4 - (w + 5) * .72, 5)), 3.8, 2, BEAM, bevel=.4)
+board(put((0, peak + 4, 7)), put((0, peak + 4, -46)), 4.6, 1.6, BEAM, (0, 1, 0), bevel=.6)
+for i in range(7):                               # bricks in their courses, and a cap
+    h, wide = 118 + i * 4.4, 9.5 if i == 6 else 7.5
+    for j in range(3 if i % 2 else 2):
+        edge = [-wide, -wide / 3, wide / 3, wide] if i % 2 else [-wide, 0, wide]
+        lo, hi = -48 + edge[j] + .2, -48 + edge[j + 1] - .2
+        v = [(a, b, c) for a in (lo, hi) for b in (h, h + 4.1) for c in (113 - wide, 113 + wide)]
+        add("brick", v, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)], BRICK, bevel=.4)
 
 # --- the porch light: a small caged lantern, tucked up under the roof ---
 lx, lh, lz = -26, EAVE_H - 19, 160
@@ -337,9 +271,9 @@ light("POINT", 1.6, (1, .52, .17), (lx, lh - 1, lz - 4), .06)
 light("SPOT", 40, (1, .48, .13), (lx, lh - 7, lz - 4), .05, (lx - 6, FLOOR, 150), 88)     # its pool on the boards
 light("POINT", 13, (1, .42, .1), (30, 72, 118), .06)                                   # the room: it falls out through the door
 light("SPOT", 185, (1, .42, .1), (14, 84, 90), .035, (12, FLOOR, 150), 84)
-light("AREA", 210, (.6, .74, 1), (-200, 480, 260), 1.2, (0, 70, 110))                 # the moon, high on the left
+light("AREA", 210, (.74, .83, 1), (-200, 480, 260), 1.2, (0, 70, 110))                 # the moon, high on the left
 light("AREA", 230, (.5, .68, 1), (120, 360, -260), 2.4, (0, 100, 90))                  # and its cold edge from behind
-light("AREA", 46, (.55, .68, 1), (330, 200, 420), 3, (0, 40, 140))
+light("AREA", 80, (.72, .8, 1), (330, 200, 420), 3, (0, 40, 140))
 
 world = bpy.data.worlds.new("w")
 scene.world = world
