@@ -23,10 +23,11 @@ WALL = scan("wall", "rough_wood", 1.5, (.94, .74, .56), .75, .12, .55, 1.2)
 SHAKE = scan("shake", "rough_wood", 1.3, (.94, .8, .68), .72, .24, .8, 1.25)
 BEAM = scan("beam", "rough_wood", 1.5, (1, .74, .52), .95, .1, .5, 1.05)
 DECK = scan("deck", "rough_wood", 1.5, (.94, .78, .62), .8, .12, .5, 1.05)
-DOOR = scan("door", "rough_wood", 1.5, (1, .16, .1), .9, .06, .5, 1.05)
+DOOR = scan("door", "rough_wood", 1.5, (1, .6, .36), 1, .05, .5, 1.05)
 BRICK = scan("brick", "rust_coarse_01", 1.4, (.72, .46, .4), .7, .2, .6, 1.3)
 BLACK = plain("black", (.002, .002, .003), 1)
 IRON = plain("iron", (.03, .034, .04), .4, .8)
+BRASS = plain("brass", (.8, .5, .16), .25, 1)
 
 
 def at(p):
@@ -107,7 +108,7 @@ for i in range(16):                              # floor boards
     board((-88 + i * 11.75, FLOOR - 3, 60), (-88 + i * 11.75, FLOOR - 3, 173), 11.3, 3, DECK, (0, 1, 0), bevel=.7)
 
 # --- the front wall ---
-DX0, DX1, TOP = -5, 30, 70                      # the doorway: its frame shows below the roof
+DX0, DX1, TOP = 1.5, 22.5, 70                   # the doorway: twice as high as wide, its frame shows below the roof
 h = FLOOR + 4
 while h < 106:                                   # clapboards, each lapping over the one below
     for a, b in ((-W, DX0 - 4), (DX1 + 4, W)) if h < TOP + 4 else ((-W, W),):
@@ -121,21 +122,33 @@ for a, b in (((-34, 82), (62, 82)), ((-34, 82), (-34, 137)), ((62, 137), (62, 82
     quad([(a[0], FLOOR, a[1]), (b[0], FLOOR, b[1]), (b[0], 88 if b[1] == 82 else 104, b[1]), (a[0], 88 if a[1] == 82 else 104, a[1])], DECK)
 for i in range(8):                               # its floor runs across, or it would look like a shut door
     board((-34, FLOOR - 3, 84 + i * 7.6), (62, FLOOR - 3, 84 + i * 7.6), 7.3, 3, DECK, (0, 1, 0), None)
-for x in (DX0 - 3, DX1 + 3):
-    board((x, FLOOR, WALL_Z + 2), (x, TOP + 2, WALL_Z + 2), 7, 3.4, BEAM)
-board((DX0 - 9, TOP + 3, WALL_Z + 2), (DX1 + 9, TOP + 3, WALL_Z + 2), 7.5, 4, BEAM)
+for x in (DX0 - 2.5, DX1 + 2.5):
+    board((x, FLOOR, WALL_Z + 2), (x, TOP + 2, WALL_Z + 2), 5, 3.4, BEAM)
+board((DX0 - 7, TOP + 2.6, WALL_Z + 2), (DX1 + 7, TOP + 2.6, WALL_Z + 2), 6, 4, BEAM)
 
 board((DX0 - 4, FLOOR + 1, WALL_Z + 1), (DX1 + 4, FLOOR + 1, WALL_Z + 1), 10, 3.4, BEAM, (0, 1, 0))         # the doorstep
 
-# the door, ajar: it opens inwards
-turn = math.radians(64)
-ux, uz = math.cos(turn), -math.sin(turn)
+# the door, half open: it opens inwards, so its outer face shows; a frame around two panels, a knob
+turn = math.radians(52)
 nrm = (math.sin(turn), 0, math.cos(turn))
-for i in range(4):
-    u = 4.3 + i * 8.4
-    board((DX0 + ux * u, FLOOR + .5, WALL_Z + uz * u), (DX0 + ux * u, TOP, WALL_Z + uz * u), 8.1, 1.8, DOOR, nrm)
-for h in (36, 60):
-    board((DX0 + ux + nrm[0] * 1.8, h, WALL_Z + uz + nrm[2] * 1.8), (DX0 + ux * 32.8 + nrm[0] * 1.8, h, WALL_Z + uz * 32.8 + nrm[2] * 1.8), 7, 1.6, DOOR, nrm)
+LEAF, LOW = DX1 - DX0 - 1, FLOOR + .8
+
+
+def leaf(u, h, out=0):
+    """a point on the door: u from its hinges, h up, `out` from its face"""
+    return DX0 + .5 + math.cos(turn) * u + nrm[0] * out, h, WALL_Z - math.sin(turn) * u + nrm[2] * out
+
+
+quad([leaf(0, LOW), leaf(LEAF, LOW), leaf(LEAF, TOP), leaf(0, TOP)], DOOR)
+for u in (2, LEAF - 2):                          # upright parts, then the rails between them
+    board(leaf(u, LOW), leaf(u, TOP), 4, 2.4, DOOR, nrm, bevel=.4)
+for h, wide in ((LOW + 3, 6), (47, 4.6), (TOP - 2.4, 4.8)):
+    board(leaf(4, h), leaf(LEAF - 4, h), wide, 2.2, DOOR, nrm, bevel=.4)
+for lo, hi in ((LOW + 6, 44.7), (49.3, TOP - 4.8)):                                 # the panels, raised in the middle
+    board(leaf(LEAF / 2, lo + 1.6), leaf(LEAF / 2, hi - 1.6), LEAF - 11.2, 1.5, DOOR, nrm, bevel=.8)
+board(leaf(LEAF - 2.2, 39.6, 2.3), leaf(LEAF - 2.2, 47.4, 2.3), 2.8, .5, IRON, nrm, bevel=.2)
+bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=.018, location=at(leaf(LEAF - 2.2, 44, 4.4)))
+bpy.context.object.data.materials.append(BRASS)
 
 # windows with fitted shutters; someone is at home
 for cx in (-51, 61):
@@ -271,8 +284,8 @@ def light(kind, energy, color, p, size, aim=None, wide=80):
 
 light("POINT", 1.6, (1, .52, .17), (lx, lh - 1, lz - 4), .06)
 light("SPOT", 40, (1, .48, .13), (lx, lh - 7, lz - 4), .05, (lx - 6, FLOOR, 150), 88)     # its pool on the boards
-light("POINT", 13, (1, .42, .1), (30, 72, 118), .06)                                   # the room: it falls out through the door
-light("SPOT", 185, (1, .42, .1), (14, 84, 90), .035, (12, FLOOR, 150), 84)
+light("POINT", 21, (1, .42, .1), (24, 72, 112), .06)                                   # the room: it falls out through the door
+light("SPOT", 330, (1, .42, .1), (21, 82, 104), .035, (18, FLOOR, 150), 84)
 light("AREA", 210, (.74, .83, 1), (-200, 480, 260), 1.2, (0, 70, 110))                 # the moon, high on the left
 light("AREA", 230, (.5, .68, 1), (120, 360, -260), 2.4, (0, 100, 90))                  # and its cold edge from behind
 light("AREA", 80, (.72, .8, 1), (330, 200, 420), 3, (0, 40, 140))
