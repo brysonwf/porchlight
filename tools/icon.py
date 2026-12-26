@@ -1,12 +1,12 @@
-"""Renders Porchlight's icon: a dangerous old house, everything a little crooked, under one big tin roof, its porch light on.
-Its outline is that of the other icons on the dock (the hard drive, Doorman): narrow above, wide below, a thick front,
-seen by the hard drive's camera. Blender as a Python module (pip install bpy):
+"""Renders Porchlight's icon: a frightening old house, cold, black and crooked - and yet its porch light is on and its door stands
+open. Its outline is that of the other icons on the dock (the hard drive, Doorman): narrow above, wide below, a thick front,
+seen by the hard drive's camera. Blender as a Python module (pip install bpy), the scans named in icon_materials.py in tex/:
   python icon.py OUT.png [SAMPLES] [SIZE]      then  sh tools/icon.sh OUT.png
 Space, in pixels of the 256 pixel icon: x to the right, h up, z towards you; the front edge is z = 170."""
 import math, random, sys
 import bpy
 from mathutils import Vector
-from icon_materials import plain, ramp, rusty, wood
+from icon_materials import lit_glass, plain, scan
 
 OUT, SAMPLES, SIZE = sys.argv[1], int((sys.argv[2:] or [96])[0]), int((sys.argv[3:] or [1024])[0])
 random.seed(5)
@@ -18,14 +18,15 @@ FLOOR, WALL_Z, W = 26, 138, 80                   # the porch floor, the front wa
 EAVE_H, EAVE_Z, EAVE_X = 105, 166, 97             # the roof's lower edge
 RIDGE_H, RIDGE_Z, RIDGE_X = 136, 104, 70          # and its ridge
 
-OLD = wood("old", (.035, .03, .03), (.13, .115, .11), (.27, .245, .23))
-DECK = wood("deck", (.05, .038, .03), (.17, .135, .11), (.32, .265, .22))
-DOOR = wood("door", (.05, .012, .008), (.17, .04, .027), (.29, .085, .055))
-NEWER = wood("newer", (.16, .11, .065), (.38, .28, .175), (.58, .45, .3))
-TIN, RUST = rusty("tin", (.2, .17, .2), .62), rusty("rust", (.3, .2, .16), .3)
-BRICK = rusty("brick", (.2, .08, .06), .4)
-BLACK, GLASS = plain("black", (.004, .004, .005), 1), plain("glass", (.25, .3, .36), .15)
-IRON, WARM = plain("iron", (.03, .034, .04), .4, .7), plain("warm", (1, .5, .13), 1, 0, 3.2)
+OLD = scan("old", "rough_wood", 1.5, (.62, .68, .78), .5, .38, .55, 1.3)
+DECK = scan("deck", "rough_wood", 1.5, (.82, .76, .72), .62, .3, .8, 1.3)
+DOOR = scan("door", "rough_wood", 1.5, (1, .2, .13), .9, .15, 1, 1.2)
+NEWER = scan("newer", "rough_wood", 1.7, (1, .88, .72), 1.05, .2, .9, 1.2)
+TIN = scan("tin", "rusty_metal_04", .8, (.62, .68, .8), .8, .12, .7, 1, .55, (.25, .8))
+RUST = scan("rust", "rust_coarse_01", .9, (.95, .62, .48), .7, .1, 1, 1, .1, (.5, 1))
+BRICK = scan("brick", "rust_coarse_01", 1.4, (.6, .4, .38), .55, .35, .9, 1.4)
+BLACK, GLASS = plain("black", (.002, .002, .003), 1), plain("glass", (.02, .03, .045), .06)
+IRON = plain("iron", (.03, .034, .04), .4, .8)
 
 
 def at(p):
@@ -47,6 +48,10 @@ def add(name, verts, faces, mat, uvs=None, smooth=False, bevel=0, thick=0):
         layer = me.uv_layers.new()
         for loop in me.loops:
             layer.data[loop.index].uv = uvs[loop.vertex_index]
+    elif len(verts) == 4:
+        layer, u, v = me.uv_layers.new(), R(0, 9), R(0, 9)
+        for loop in me.loops:
+            layer.data[loop.index].uv = (u + (0, .4, .4, 0)[loop.vertex_index], v + (0, 0, .5, .5)[loop.vertex_index])
     me.materials.append(mat)
     for p in me.polygons:
         p.use_smooth = smooth
@@ -109,6 +114,11 @@ n = len(prof)
 add("slab", [(x, h, 170) for x, h in prof] + [(x, h, 40) for x, h in prof],
     [tuple(range(n))] + [(i, i + n, (i + 1) % n + n, (i + 1) % n) for i in range(n)], OLD,
     [(x / 260 + 3, h / 100) for x, h in prof] * 2, bevel=1)
+x = -83
+while x < 82:                                    # skirting boards between the rounded corners
+    w = min(R(9, 13), 83 - x)
+    board((x + w / 2, R(.3, 1.6), 169.6), (x + w / 2, FLOOR - 3, 169.6), w - .7, 1.8, OLD, warp=None, wobble=.12, bevel=.35)
+    x += w
 x = -94
 while x < 93:                                    # floor boards; two have fallen through
     w = min(R(11, 14), 94 - x)
@@ -120,7 +130,7 @@ while x < 93:                                    # floor boards; two have fallen
     x += w
 
 # --- the front wall ---
-DX0, DX1, TOP = -4, 33, 86                      # the doorway
+DX0, DX1, TOP = -8, 36, 88                      # the doorway
 x = -W
 while x < W - 1:
     w = min(R(9.5, 12.5), W - x)
@@ -133,24 +143,29 @@ for a, b in ((-W, DX0 - 2), (DX1 + 2, W)):
     quad([(a, FLOOR, WALL_Z - .6), (b, FLOOR, WALL_Z - .6), (b, 107, WALL_Z - .6), (a, 107, WALL_Z - .6)], BLACK)
 for s in (-1, 1):                                # side walls
     quad([(s * W, FLOOR, WALL_Z), (s * W, 100, WALL_Z), (s * W, 100, 50), (s * W, FLOOR, 50)], OLD)
-quad([(-30, FLOOR, 108), (48, FLOOR, 104), (48, 100, 104), (-30, 100, 104)], WARM)
+for a, b in (((-34, 104), (62, 104)), ((-34, 104), (-34, 137)), ((62, 137), (62, 104))):           # the room behind it
+    quad([(a[0], FLOOR, a[1]), (b[0], FLOOR, b[1]), (b[0], 104, b[1]), (a[0], 104, a[1])], NEWER, None)
+for i in range(8):
+    board((-28 + i * 12, FLOOR - 3, 100), (-28 + i * 12, FLOOR - 3, WALL_Z + 3), 11.4, 3, NEWER, (0, 1, 0), None)
 for x in (DX0 - 3, DX1 + 3):
     board((x, FLOOR, WALL_Z + 1.5), (x, TOP + 2, WALL_Z + 1.5), 6.5, 3, DECK)
 board((DX0 - 8, TOP + 3, WALL_Z + 1.5), (DX1 + 8, TOP + 1.5, WALL_Z + 1.5), 7, 3.5, DECK)
 
+board((DX0 - 4, FLOOR + 1, WALL_Z + 1), (DX1 + 4, FLOOR + 1, WALL_Z + 1), 9, 3.2, OLD, (0, 1, 0))         # the doorstep
+
 # the door, ajar: it opens inwards
-turn = math.radians(48)
+turn = math.radians(58)
 ux, uz = math.cos(turn), -math.sin(turn)
 nrm = (math.sin(turn), 0, math.cos(turn))
 for i in range(4):
-    u = 4.4 + i * 8.7
-    board((DX0 + ux * u, FLOOR + .5, WALL_Z + uz * u), (DX0 + ux * u, TOP, WALL_Z + uz * u), 8.3, 1.8, DOOR, nrm)
+    u = 5.2 + i * 10.4
+    board((DX0 + ux * u, FLOOR + .5, WALL_Z + uz * u), (DX0 + ux * u, TOP, WALL_Z + uz * u), 10, 1.8, DOOR, nrm)
 for h in (38, 72):
-    board((DX0 + ux + nrm[0] * 1.8, h, WALL_Z + uz + nrm[2] * 1.8), (DX0 + ux * 34 + nrm[0] * 1.8, h, WALL_Z + uz * 34 + nrm[2] * 1.8), 7, 1.6, DOOR, nrm)
+    board((DX0 + ux + nrm[0] * 1.8, h, WALL_Z + uz + nrm[2] * 1.8), (DX0 + ux * 40 + nrm[0] * 1.8, h, WALL_Z + uz * 40 + nrm[2] * 1.8), 7, 1.6, DOOR, nrm)
 
 # windows, smashed and boarded up
-for cx, planks in ((-50, ((-69, 77, -31, 73, NEWER), (-69, 48, -32, 52, DECK), (-67, 51, -33, 75, NEWER))),
-                   (58, ((41, 74, 77, 79, DECK), (43, 73, 73, 49, NEWER)))):
+for cx, planks in ((-50, ((-69, 77, -31, 73, DECK), (-69, 48, -32, 52, DECK), (-67, 51, -33, 75, DECK))),
+                   (60, ((44, 74, 78, 79, DECK), (45, 73, 75, 49, DECK)))):
     quad([(cx - 14, 45, WALL_Z + 2.3), (cx + 14, 45, WALL_Z + 2.3), (cx + 14, 80, WALL_Z + 2.3), (cx - 14, 80, WALL_Z + 2.3)], BLACK)
     for x in (cx - 15.5, cx + 15.5):
         board((x, 42, WALL_Z + 2), (x, 83, WALL_Z + 2), 5, 2.5, DECK)
@@ -160,7 +175,7 @@ for cx, planks in ((-50, ((-69, 77, -31, 73, NEWER), (-69, 48, -32, 52, DECK), (
         quad([(cx + a, h, WALL_Z + 2.8) for a, h in tri], GLASS)
     for i, (x0, h0, x1, h1, mat) in enumerate(planks):
         nailed(x0, h0, x1, h1, 8, mat, WALL_Z + 5 + i * 1.6 * (i > 1))
-nailed(42, 34, 74, 37, 7.5, NEWER, WALL_Z + 2.4)
+nailed(45, 34, 76, 37, 7.5, DECK, WALL_Z + 2.4)
 
 # --- the porch's posts and front beam ---
 for x, tip in ((-88, 6), (87, 6)):
@@ -184,13 +199,13 @@ def slope(t, v, up=0):
     return tuple(p + (q - p) * v + (up if i == 1 else 0) for i, (p, q) in enumerate(zip(a, b)))
 
 
-def sheet(t0, t1, v0, v1, mat, lift=0, holes=(), ribs=17):
+def sheet(t0, t1, v0, v1, mat, lift=0, holes=(), ribs=21):
     """corrugated tin on the front slope; holes: (t, v, size)"""
     verts, faces, nu, nv = [], [], int(170 * (t1 - t0)), 26
     for i in range(nu + 1):
         t = t0 + (t1 - t0) * i / nu
         for j in range(nv + 1):
-            verts.append(slope(t, v0 + (v1 - v0) * j / nv, lift + 1.35 * math.sin(t * math.pi * ribs)))
+            verts.append(slope(t, v0 + (v1 - v0) * j / nv, lift + 1.2 * math.sin(t * math.pi * ribs)))
     for i in range(nu):
         for j in range(nv):
             t, v = t0 + (t1 - t0) * (i + .5) / nu, v0 + (v1 - v0) * (j + .5) / nv
@@ -198,7 +213,15 @@ def sheet(t0, t1, v0, v1, mat, lift=0, holes=(), ribs=17):
                 continue
             k = i * (nv + 1) + j
             faces.append((k, k + nv + 1, k + nv + 2, k + 1))
-    add("tin", verts, faces, mat, smooth=True, thick=.9)
+    u0, w0 = R(0, 9), R(0, 9)
+    uvs = [(u0 + (t0 + (t1 - t0) * i / nu) * .95, w0 + (v0 + (v1 - v0) * j / nv) * .8) for i in range(nu + 1) for j in range(nv + 1)]
+    add("tin", verts, faces, mat, uvs, smooth=True, thick=.9)
+    for v in (.1, .52, .93):                     # screws
+        for k in range(int((t1 - t0) * ribs / 2)):
+            t = (math.floor(t0 * ribs / 2) + k + 1.25) * 2 / ribs
+            if t0 < t < t1 and v0 < v < v1 and not any(math.hypot((t - a) * 1.25, v - b) < c * 1.4 for a, b, c in holes):
+                bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=5, radius=.009, location=at(slope(t, v, lift + 1.7)))
+                bpy.context.object.data.materials.append(IRON)
 
 
 HOLE = ((-.52, .42, .13),)
@@ -264,9 +287,14 @@ bpy.context.object.data.materials.append(IRON)
 for r, top, low in ((7.5, 12, 9), (4.5, 15, 12), (5, -10, -12.5)):
     bpy.ops.mesh.primitive_cylinder_add(radius=r / 100, depth=(top - low) / 100, vertices=48, location=at((lx, lh + (top + low) / 2, lz)))
     bpy.context.object.data.materials.append(IRON)
-bpy.ops.mesh.primitive_uv_sphere_add(radius=.115, segments=48, ring_count=24, location=at((lx, lh, lz)))
+for spin in (.35, 1.4, 2.45):                    # its wire cage
+    bpy.ops.mesh.primitive_torus_add(major_radius=.109, minor_radius=.0045, major_segments=64, location=at((lx, lh, lz)), rotation=(math.pi / 2, 0, spin))
+    bpy.context.object.data.materials.append(IRON)
+bpy.ops.mesh.primitive_torus_add(major_radius=.109, minor_radius=.0045, major_segments=64, location=at((lx, lh, lz)))
+bpy.context.object.data.materials.append(IRON)
+bpy.ops.mesh.primitive_uv_sphere_add(radius=.1, segments=48, ring_count=24, location=at((lx, lh, lz)))
 bulb = bpy.context.object
-bulb.data.materials.append(plain("bulb", (1, .6, .16), .3, 0, 3.6))
+bulb.data.materials.append(lit_glass("bulb", (1, .62, .17), (1, .16, .008), 1.9))
 bulb.visible_shadow = False
 for f in bulb.data.polygons:
     f.use_smooth = True
@@ -286,17 +314,18 @@ def light(kind, energy, color, p, size, aim=None):
     scene.collection.objects.link(o)
 
 
-light("POINT", 17, (1, .56, .2), (lx, lh - 1, lz - 4), .1)
-light("POINT", 5, (1, .55, .2), (24, 66, 122), .05)                       # the room behind the door
-light("AREA", 95, (1, .97, .93), (-150, 520, 330), 2.5, (0, 60, 120))    # the daylight all these icons stand in
-light("AREA", 34, (.8, .88, 1), (330, 260, 420), 3, (0, 60, 120))
-light("AREA", 60, (.75, .82, 1), (0, 380, -260), 3, (0, 110, 90))
+light("POINT", 9, (1, .52, .17), (lx, lh - 1, lz - 4), .1)
+light("POINT", 5.5, (1, .5, .15), (26, 78, 120), .06)                                 # the room: it falls out through the door
+light("AREA", 13, (1, .52, .17), (24, 72, 124), .25, (30, 20, 172))
+light("AREA", 210, (.6, .74, 1), (-200, 480, 260), 1.2, (0, 70, 110))                 # the moon, high on the left
+light("AREA", 230, (.5, .68, 1), (120, 360, -260), 2.4, (0, 100, 90))                  # and its cold edge from behind
+light("AREA", 46, (.55, .68, 1), (330, 200, 420), 3, (0, 40, 140))
 
 world = bpy.data.worlds.new("w")
 scene.world = world
 world.use_nodes = True
-world.node_tree.nodes["Background"].inputs[0].default_value = (.5, .52, .56, 1)
-world.node_tree.nodes["Background"].inputs[1].default_value = .22
+world.node_tree.nodes["Background"].inputs[0].default_value = (.4, .5, .68, 1)
+world.node_tree.nodes["Background"].inputs[1].default_value = .1
 
 # the hard drive's camera: h 482, z 660, 563 pixels of focal length, upright, shifted down
 cam = bpy.data.cameras.new("c")
@@ -325,6 +354,6 @@ scene.render.image_settings.file_format, scene.render.image_settings.color_mode 
 scene.render.resolution_x = scene.render.resolution_y = SIZE
 scene.view_settings.view_transform = "AgX"
 scene.view_settings.look = "AgX - Medium High Contrast"
-scene.view_settings.exposure = .7
+scene.view_settings.exposure = .8
 scene.render.filepath = OUT
 bpy.ops.render.render(write_still=True)
