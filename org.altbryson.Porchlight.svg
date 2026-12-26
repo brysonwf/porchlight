@@ -1,11 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 100 100">
-
-  <rect width="100" height="100" rx="22" fill="#1f2430"/>
-  <g fill="#f97316" stroke="#1f2430" stroke-width="2.2">
-    <rect x="14" y="26" width="24" height="12"/><rect x="38" y="26" width="24" height="12"/><rect x="62" y="26" width="24" height="12"/>
-    <rect x="14" y="38" width="12" height="12"/><rect x="26" y="38" width="24" height="12"/><rect x="50" y="38" width="24" height="12"/><rect x="74" y="38" width="12" height="12"/>
-    <rect x="14" y="50" width="24" height="12"/><rect x="38" y="50" width="24" height="12"/><rect x="62" y="50" width="24" height="12"/>
-    <rect x="14" y="62" width="12" height="12"/><rect x="26" y="62" width="24" height="12"/><rect x="50" y="62" width="24" height="12"/><rect x="74" y="62" width="12" height="12"/>
-  </g>
-  <path d="M50 18c9 6 17 7 24 7 0 22-8 38-24 47C34 63 26 47 26 25c7 0 15-1 24-7z" fill="#ffffff" opacity="0.94"/>
-  <path d="M40 44l7 7 14-15" stroke="#ea580c" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+<defs>
+<radialGradient id="glow"><stop offset="0" stop-color="#fff0a0" stop-opacity="1"/><stop offset="0.5" stop-color="#ffc21a" stop-opacity="0.6"/><stop offset="1" stop-color="#f97316" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="100" height="100" rx="22" fill="#1f2430"/>
+<!-- stove pipe, a little bent -->
+<path d="M27 32l-2-17 7-1 2 18z" fill="#6b7280"/><path d="M22 15l12-2 1 4-12 2z" fill="#9ca3af"/>
+<!-- crooked plank walls -->
+<path d="M19 40l62-6-3 48H21z" fill="#8a5a34"/>
+<path d="M29 40l1 42M39 39v43M71 36l-1 46" stroke="#5b3a20" stroke-width="2" fill="none"/>
+<!-- patched window -->
+<path d="M23.500 50l12-1 .5 13-12 .5z" fill="#ffd76a" stroke="#4a2e18" stroke-width="2.500"/><path d="M22 60l15-9" stroke="#b97a48" stroke-width="3.500"/>
+<!-- door, ajar -->
+<path d="M46 50l17-1 1 33H46z" fill="#4a2e18"/><circle cx="60" cy="67" r="1.700" fill="#ffd76a"/>
+<!-- sagging tin roof -->
+<path d="M10 43L20 27Q50 29 83 20l8 15Q50 42 10 43z" fill="#b4532a"/>
+<path d="M30 28l-5 14M44 27.500l-2 13.500M58 26l1 13.500M71 23.500l5 13.500" stroke="#7c3417" stroke-width="2" fill="none"/>
+<!-- porch: floor and a leaning post -->
+<path d="M78 37l5 0 2 45h-5z" fill="#b97a48"/>
+<path d="M11 81l79-1v7l-79 1z" fill="#b97a48"/><path d="M18 88h6v5h-6zM77 87h6v5h-6z" fill="#5b3a20"/>
+<!-- the porch light: a big hanging bulb, far too bright -->
+<circle cx="68" cy="56" r="34" fill="url(#glow)"/>
+<path d="M68 33v6" stroke="#1f2430" stroke-width="3"/>
+<path d="M50 57h-8M53.500 69l-6 5.500M68 75v8M82.500 69l6 5.500M86 57h8M52 46l-6.500-4M84 46l6.500-4" stroke="#ffe14d" stroke-width="4" stroke-linecap="round"/>
+<path d="M63 38h10v8c5 2.500 8 6.500 8 11.500a13 13 0 0 1-26 0c0-5 3-9 8-11.500z" fill="#ffe14d"/>
+<path d="M62.500 37h11v7h-11z" fill="#9ca3af"/><path d="M62.500 40.500h11" stroke="#6b7280" stroke-width="1.500"/>
+<circle cx="68" cy="58" r="8.500" fill="#fffbe0"/>
+</svg>
