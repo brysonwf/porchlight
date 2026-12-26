@@ -15,7 +15,10 @@ R = random.uniform
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 
-FLOOR, WALL_Z, W = 26, 138, 80                   # the porch floor, the front wall, half its width
+DOOR_H = 54                                      # how high the doorway is; it is 21 wide
+# the camera looks down past the roof's edge, so a higher door needs a lower floor and a wall nearer to you to show whole
+FLOOR, WALL_Z, W = 26 - (DOOR_H - 44) / 5, 136 + (DOOR_H - 44), 80      # the porch floor, the front wall, half its width
+UPW, FWD = FLOOR + DOOR_H - 70, WALL_Z - 138     # what belongs to the wall moves along with it
 EAVE_H, EAVE_Z, EAVE_X = 105, 166, 97             # the roof's lower edge
 RIDGE_H, RIDGE_Z, RIDGE_X = 123.8, 128, 71        # and its ridge: seen by this camera its top is at y = 34, like the hard drive's
 
@@ -108,7 +111,7 @@ for i in range(16):                              # floor boards
     board((-88 + i * 11.75, FLOOR - 3, 60), (-88 + i * 11.75, FLOOR - 3, 173), 11.3, 3, DECK, (0, 1, 0), bevel=.7)
 
 # --- the front wall ---
-DX0, DX1, TOP = 1.5, 22.5, 70                   # the doorway: twice as high as wide, its frame shows below the roof
+DX0, DX1, TOP = 1.5, 22.5, FLOOR + DOOR_H        # the doorway
 h = FLOOR + 4
 while h < 106:                                   # clapboards, each lapping over the one below
     for a, b in ((-W, DX0 - 4), (DX1 + 4, W)) if h < TOP + 4 else ((-W, W),):
@@ -118,13 +121,13 @@ for a, b in ((-W, DX0 - 2), (DX1 + 2, W)):
     quad([(a, FLOOR, WALL_Z - .6), (b, FLOOR, WALL_Z - .6), (b, 107, WALL_Z - .6), (a, 107, WALL_Z - .6)], BLACK)
 for s in (-1, 1):                                # side walls
     quad([(s * W, FLOOR, WALL_Z), (s * W, 100, WALL_Z), (s * W, 88, 82), (s * W, FLOOR, 82)], WALL)
-for a, b in (((-34, 82), (62, 82)), ((-34, 82), (-34, 137)), ((62, 137), (62, 82))):           # the room behind it
+for a, b in (((-34, 82), (62, 82)), ((-34, 82), (-34, WALL_Z - 1)), ((62, WALL_Z - 1), (62, 82))):           # the room behind it
     quad([(a[0], FLOOR, a[1]), (b[0], FLOOR, b[1]), (b[0], 88 if b[1] == 82 else 104, b[1]), (a[0], 88 if a[1] == 82 else 104, a[1])], DECK)
-for i in range(8):                               # its floor runs across, or it would look like a shut door
+for i in range(int((WALL_Z - 77) / 7.6)):        # its floor runs across, or it would look like a shut door
     board((-34, FLOOR - 3, 84 + i * 7.6), (62, FLOOR - 3, 84 + i * 7.6), 7.3, 3, DECK, (0, 1, 0), None)
 for x in (DX0 - 2.5, DX1 + 2.5):
     board((x, FLOOR, WALL_Z + 2), (x, TOP + 2, WALL_Z + 2), 5, 3.4, BEAM)
-board((DX0 - 7, TOP + 2.6, WALL_Z + 2), (DX1 + 7, TOP + 2.6, WALL_Z + 2), 6, 4, BEAM)
+board((DX0 - 7, TOP + 2.1, WALL_Z + 2), (DX1 + 7, TOP + 2.1, WALL_Z + 2), 5, 4, BEAM)
 
 board((DX0 - 4, FLOOR + 1, WALL_Z + 1), (DX1 + 4, FLOOR + 1, WALL_Z + 1), 10, 3.4, BEAM, (0, 1, 0))         # the doorstep
 
@@ -132,6 +135,7 @@ board((DX0 - 4, FLOOR + 1, WALL_Z + 1), (DX1 + 4, FLOOR + 1, WALL_Z + 1), 10, 3.
 turn = math.radians(52)
 nrm = (math.sin(turn), 0, math.cos(turn))
 LEAF, LOW = DX1 - DX0 - 1, FLOOR + .8
+LOCK = LOW + .47 * (TOP - LOW)                   # the middle rail; the knob is a little below it
 
 
 def leaf(u, h, out=0):
@@ -142,24 +146,24 @@ def leaf(u, h, out=0):
 quad([leaf(0, LOW), leaf(LEAF, LOW), leaf(LEAF, TOP), leaf(0, TOP)], DOOR)
 for u in (2, LEAF - 2):                          # upright parts, then the rails between them
     board(leaf(u, LOW), leaf(u, TOP), 4, 2.4, DOOR, nrm, bevel=.4)
-for h, wide in ((LOW + 3, 6), (47, 4.6), (TOP - 2.4, 4.8)):
+for h, wide in ((LOW + 3, 6), (LOCK, 4.6), (TOP - 2.4, 4.8)):
     board(leaf(4, h), leaf(LEAF - 4, h), wide, 2.2, DOOR, nrm, bevel=.4)
-for lo, hi in ((LOW + 6, 44.7), (49.3, TOP - 4.8)):                                 # the panels, raised in the middle
+for lo, hi in ((LOW + 6, LOCK - 2.3), (LOCK + 2.3, TOP - 4.8)):                                 # the panels, raised in the middle
     board(leaf(LEAF / 2, lo + 1.6), leaf(LEAF / 2, hi - 1.6), LEAF - 11.2, 1.5, DOOR, nrm, bevel=.8)
-board(leaf(LEAF - 2.2, 39.6, 2.3), leaf(LEAF - 2.2, 47.4, 2.3), 2.8, .5, IRON, nrm, bevel=.2)
-bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=.018, location=at(leaf(LEAF - 2.2, 44, 4.4)))
+board(leaf(LEAF - 2.2, LOCK - 7.4, 2.3), leaf(LEAF - 2.2, LOCK + .4, 2.3), 2.8, .5, IRON, nrm, bevel=.2)
+bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=.018, location=at(leaf(LEAF - 2.2, LOCK - 3, 4.4)))
 bpy.context.object.data.materials.append(BRASS)
 
 # windows with fitted shutters; someone is at home
 for cx in (-51, 61):
-    quad([(cx - 13, 45, WALL_Z + 2.3), (cx + 13, 45, WALL_Z + 2.3), (cx + 13, 72, WALL_Z + 2.3), (cx - 13, 72, WALL_Z + 2.3)],
-         lamplight("inside%d" % cx, at((cx, 58, WALL_Z + 2.3)), .26, (1, .3, .03), (.4, .04, .002), 1.1))
+    quad([(cx - 13, 45 + UPW, WALL_Z + 2.3), (cx + 13, 45 + UPW, WALL_Z + 2.3), (cx + 13, 72 + UPW, WALL_Z + 2.3), (cx - 13, 72 + UPW, WALL_Z + 2.3)],
+         lamplight("inside%d" % cx, at((cx, 58 + UPW, WALL_Z + 2.3)), .26, (1, .3, .03), (.4, .04, .002), 1.1))
     for x in (cx - 14.5, cx + 14.5):
-        board((x, 41, WALL_Z + 2), (x, 74, WALL_Z + 2), 4.6, 4, BEAM)
-    board((cx - 17, 73, WALL_Z + 2), (cx + 17, 73, WALL_Z + 2), 5, 4.2, BEAM)
-    board((cx - 18.5, 43, WALL_Z + 2), (cx + 18.5, 43, WALL_Z + 2), 4, 6.5, BEAM)                   # the sill
+        board((x, 41 + UPW, WALL_Z + 2), (x, 74 + UPW, WALL_Z + 2), 4.6, 4, BEAM)
+    board((cx - 17, 73 + UPW, WALL_Z + 2), (cx + 17, 73 + UPW, WALL_Z + 2), 5, 4.2, BEAM)
+    board((cx - 18.5, 43 + UPW, WALL_Z + 2), (cx + 18.5, 43 + UPW, WALL_Z + 2), 4, 6.5, BEAM)                   # the sill
     for i in range(4):                           # fitted slats, light between them
-        board((cx - 12.6, 48.4 + i * 6.6, WALL_Z + 3.6), (cx + 12.6, 48.4 + i * 6.6, WALL_Z + 3.6), 4.9, 1.4, WALL, bevel=.5)
+        board((cx - 12.6, 48.4 + UPW + i * 6.6, WALL_Z + 3.6), (cx + 12.6, 48.4 + UPW + i * 6.6, WALL_Z + 3.6), 4.9, 1.4, WALL, bevel=.5)
 
 # --- the porch's posts and front beam ---
 for s in (-1, 1):
@@ -282,10 +286,10 @@ def light(kind, energy, color, p, size, aim=None, wide=80):
     scene.collection.objects.link(o)
 
 
-light("POINT", 1.6, (1, .52, .17), (lx, lh - 1, lz - 4), .06)
-light("SPOT", 40, (1, .48, .13), (lx, lh - 7, lz - 4), .05, (lx - 6, FLOOR, 150), 88)     # its pool on the boards
-light("POINT", 21, (1, .42, .1), (24, 72, 112), .06)                                   # the room: it falls out through the door
-light("SPOT", 330, (1, .42, .1), (21, 82, 104), .035, (18, FLOOR, 150), 84)
+light("POINT", 1.6, (1, .52, .17), (lx, lh - 1, lz - 4 + FWD / 2), .06)
+light("SPOT", 40, (1, .48, .13), (lx, lh - 7, lz - 4 + FWD / 2), .05, (lx - 6, FLOOR, 150 + FWD / 2), 88)     # its pool on the boards
+light("POINT", 21, (1, .42, .1), (24, 72 + UPW, 112 + FWD), .06)                                   # the room: it falls out through the door
+light("SPOT", 330, (1, .42, .1), (21, 82 + UPW, 104 + FWD), .035, (18, FLOOR, 150 + FWD), 84)
 light("AREA", 210, (.74, .83, 1), (-200, 480, 260), 1.2, (0, 70, 110))                 # the moon, high on the left
 light("AREA", 230, (.5, .68, 1), (120, 360, -260), 2.4, (0, 100, 90))                  # and its cold edge from behind
 light("AREA", 80, (.72, .8, 1), (330, 200, 420), 3, (0, 40, 140))
