@@ -5,7 +5,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gtk, Pango
-from . import apps, catalog
+from . import apps, catalog, phoneshape
 from .applist import picture, way
 
 def listens(r):
@@ -22,10 +22,9 @@ FACTS = (("Direction", way), ("Listening", listens), ("Came from", lambda r: r["
 
 
 class AppPage(Adw.NavigationPage):
-    def __init__(self, row, title_buttons):
+    def __init__(self, row):
         super().__init__(title=row["name"])
         self.gid = row["gid"]
-        header = Adw.HeaderBar(show_start_title_buttons=title_buttons, show_end_title_buttons=title_buttons)
         self.icon = Gtk.Image(pixel_size=64, accessible_role=Gtk.AccessibleRole.PRESENTATION)
         self.state = Gtk.Label(xalign=0, wrap=True, hexpand=True, css_classes=["title-4"])
         self.switch = Gtk.Switch(valign=Gtk.Align.CENTER, sensitive=False)
@@ -46,7 +45,7 @@ class AppPage(Adw.NavigationPage):
             self.facts.append(value)
         view = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=box, hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True),
                                top_bar_style=Adw.ToolbarStyle.RAISED)
-        view.add_top_bar(header)
+        view.add_top_bar(phoneshape.header())
         view.add_top_bar(top)
         self.set_child(view)
         self.update(row)
