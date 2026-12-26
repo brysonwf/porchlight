@@ -4,8 +4,9 @@ A phone firewall that stays out of the way, built on [OpenSnitch](https://github
 
 - Every new connection is **allowed** and written down; nothing waits for an answer.
 - The first time an app connects, a **notification** says so ("Firefox connected to example.com"), with a **Deny** button.
-- The **Porchlight app** lists every app's connections (**Out**: where, how often, when; one switch per app) and what listens on
-  the phone (**In**). Switch an app off and it is denied from then on.
+- The **Porchlight app** lists every app's connections (**Out**) and what listens on the phone (**In**). Out is a list in
+  columns: the app's name, who installed it (you or the system), when it last and first connected, how often, and where to. Tap a
+  heading to sort. Switch an app off and it is denied from then on.
 
 Porchlight judges by **who is asking**, not by program and address: your carrier (named from the SIM), the system (updates, the
 clock, network checks), each installed app with its helper programs, and each unknown program by itself.

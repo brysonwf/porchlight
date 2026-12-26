@@ -1,11 +1,11 @@
-"""The Porchlight window: Out (apps and where they connect, newest first, Allow/Deny per app) and In (what listens
+"""The Porchlight window: Out (apps and where they connect, in sortable columns, Allow/Deny per app) and In (what listens
 on the phone). Reads the catalog the service writes; a switch writes the decision, the service pushes the rule."""
 import collections
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk
-from . import catalog, listening, splash
+from . import applist, catalog, listening, splash
 
 
 def summarize(entries):
@@ -29,7 +29,7 @@ class Window(Adw.ApplicationWindow):
         view = Adw.ToolbarView(content=self.stack)
         view.add_top_bar(header)
         self.set_content(splash.wrap(view, "Porchlight"))
-        self.out_page = Adw.PreferencesPage()
+        self.out_page = applist.AppList()
         self.in_page = Adw.PreferencesPage()
         self.stack.add_titled_with_icon(self.out_page, "out", "Out", "network-transmit-symbolic")
         self.stack.add_titled_with_icon(self.in_page, "in", "In", "network-receive-symbolic")
@@ -48,22 +48,9 @@ class Window(Adw.ApplicationWindow):
         page._mine = getattr(page, "_mine", []) + [group]
 
     def refresh(self):
-        self._clear(self.out_page)
+        self.out_page.refresh()
         self._clear(self.in_page)
-        decided = catalog.decisions()
         summary = summarize(catalog.load())
-        out = Adw.PreferencesGroup(title="Apps that connected",
-                                   description="New apps are allowed and you get a notification. Switch one off to deny it.")
-        for gid, g in summary.items():
-            if g["direction"] != "out":
-                continue
-            row = Adw.ActionRow(title=GLib.markup_escape_text(g["app"] or g["title"]),
-                                subtitle=GLib.markup_escape_text("%s · %d · %s" % (", ".join(g["hosts"][:3]), g["count"], g["last"][5:16])))
-            sw = Gtk.Switch(valign=Gtk.Align.CENTER, active=decided.get(gid, {}).get("action", "allow") != "deny")
-            sw.connect("state-set", lambda _s, on, gid=gid: (catalog.decide(gid, "allow" if on else "deny"), False)[1])
-            row.add_suffix(sw)
-            out.add(row)
-        self._add(self.out_page, out)
         inn = Adw.PreferencesGroup(title="Listening on this phone", description="Programs other devices can reach.")
         for proto, ip, port, prog in listening.listening():
             inn.add(Adw.ActionRow(title=GLib.markup_escape_text(prog.rsplit("/", 1)[-1] or "unknown"),
@@ -72,5 +59,5 @@ class Window(Adw.ApplicationWindow):
         for g in incoming:
             inn.add(Adw.ActionRow(title=GLib.markup_escape_text(g["app"]), subtitle="came in: " + ", ".join(g["hosts"][:3])))
         self._add(self.in_page, inn)
-        self.groups = [out, inn]
+        self.groups = [inn]
         return True
