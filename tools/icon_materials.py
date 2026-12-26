@@ -85,3 +85,26 @@ def lamplight(name, centre, reach, core, rim, strength):
     l.new(mix.outputs[0], b.inputs["Emission Color"])
     b.inputs["Emission Strength"].default_value, b.inputs["Base Color"].default_value = strength, (0, 0, 0, 1)
     return m
+
+
+def pane(name):
+    """window glass: you look through it, and it mirrors a little"""
+    m, n, l, _b = material(name)
+    clear, shine, mix = n.new("ShaderNodeBsdfTransparent"), n.new("ShaderNodeBsdfGlossy"), n.new("ShaderNodeMixShader")
+    shine.inputs["Roughness"].default_value, mix.inputs[0].default_value = .02, .06
+    l.new(clear.outputs[0], mix.inputs[1])
+    l.new(shine.outputs[0], mix.inputs[2])
+    l.new(mix.outputs[0], n["Material Output"].inputs["Surface"])
+    return m
+
+
+def cloth(name, color):
+    """thin cloth: the lamp behind it shines through"""
+    m, n, l, _b = material(name)
+    front, back, mix = n.new("ShaderNodeBsdfDiffuse"), n.new("ShaderNodeBsdfTranslucent"), n.new("ShaderNodeMixShader")
+    front.inputs[0].default_value = back.inputs[0].default_value = (*color, 1)
+    mix.inputs[0].default_value = .6
+    l.new(front.outputs[0], mix.inputs[1])
+    l.new(back.outputs[0], mix.inputs[2])
+    l.new(mix.outputs[0], n["Material Output"].inputs["Surface"])
+    return m
