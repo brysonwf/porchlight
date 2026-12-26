@@ -115,6 +115,22 @@ def packages(paths):
     return {p: (prio.get(n, ""), n in auto, entry[n]) for p, n in owner.items()}
 
 
+def ago(stamp, now=None):
+    """"2026-12-21 14:05:09" -> "just now", "23 min ago", "5 hours ago", "3 days ago", "2 months ago"."""
+    try:
+        secs = (now or time.time()) - time.mktime(time.strptime(stamp, "%Y-%m-%d %H:%M:%S"))
+    except ValueError:
+        return stamp
+    if secs < 60:
+        return "just now"
+    if secs < 3600:
+        return "%d min ago" % (secs // 60)
+    for size, unit in ((365 * 86400, "year"), (30 * 86400, "month"), (86400, "day"), (3600, "hour")):
+        if secs >= size:
+            n = int(secs // size)
+            return "%d %s%s ago" % (n, unit, "" if n == 1 else "s")
+
+
 def when(stamp, now=None):
     """"2026-12-21 14:05:09" -> "Today 14:05", "Dec 21 14:05", "Dec 21 2025": short enough for a phone's column."""
     try:

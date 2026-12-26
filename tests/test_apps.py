@@ -48,6 +48,12 @@ class Rows(unittest.TestCase):
         self.assertEqual(apps.when("2025-12-21 14:05:00", now), "Dec 21 2025")
         self.assertEqual(apps.when("2026-01-01 09:05:00", time.strptime("2026-03-01", "%Y-%m-%d")), "Jan 1 09:05")
 
+    def test_ago(self):
+        t = time.mktime(time.strptime("2026-12-21 14:05:00", "%Y-%m-%d %H:%M:%S"))
+        for secs, text in ((-5, "just now"), (59, "just now"), (23 * 60, "23 min ago"), (3600, "1 hour ago"), (5 * 3600, "5 hours ago"),
+                           (86400, "1 day ago"), (60 * 86400, "2 months ago"), (400 * 86400, "1 year ago")):
+            self.assertEqual(apps.ago("2026-12-21 14:05:00", t + secs), text)
+
 
 if __name__ == "__main__":
     unittest.main()

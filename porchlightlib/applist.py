@@ -18,7 +18,7 @@ APP = ("App", lambda r: r["name"].casefold(), lambda r: r["name"], 110)
 COLUMNS = (("Added by", lambda r: r["origin"], lambda r: r["origin"], 78),
            ("First", lambda r: r["first"], lambda r: apps.when(r["first"]), 104),
            ("Allow", lambda r: r["allowed"], None, 60),
-           ("Last", lambda r: r["last"], lambda r: apps.when(r["last"]), 104),
+           ("Last", lambda r: r["last"], lambda r: apps.ago(r["last"]), 104),
            ("Times", lambda r: r["count"], lambda r: str(r["count"]), 72),
            ("Where to", lambda r: r["hosts"][0].casefold(), lambda r: ", ".join(r["hosts"][:3]), 260),
            ("Program", lambda r: r["path"].casefold(), lambda r: r["path"], 240))
@@ -69,10 +69,10 @@ class AppList(Gtk.Box):
     def refresh(self):
         """Reads the catalog again when it changed; only the lines that differ are touched, so the place in the list stays."""
         stamp = [os.stat(f).st_mtime_ns if os.path.exists(f) else 0 for f in (catalog.LOG, catalog.DECISIONS, catalog.SEEN)]
-        stamp.append(GLib.DateTime.new_now_local().format("%F"))      # "Today" turns into "Yesterday"
+        stamp.append(GLib.DateTime.new_now_local().format("%F %H:%M"))      # "23 min ago" moves on
         if stamp == self.stamp:
             return
-        new_day = self.stamp is None or stamp[-1] != self.stamp[-1]
+        new_minute = self.stamp is None or stamp[-1] != self.stamp[-1]
         self.stamp = stamp
         rows = apps.rows(catalog.load(limit=1000000), catalog.seen(), catalog.decisions())
         paths = {r["path"] for r in rows.values()} - self.asked
@@ -88,7 +88,7 @@ class AppList(Gtk.Box):
             new = rows.pop(old["gid"], None)
             if new is None:
                 self.store.remove(i)
-            elif new != old or new_day:
+            elif new != old or new_minute:
                 self.store.splice(i, 1, [Row(new)])
         for r in rows.values():
             self.store.append(Row(r))
