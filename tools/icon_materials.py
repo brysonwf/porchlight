@@ -69,3 +69,19 @@ def lit_glass(name, core, rim, strength):
     b.inputs["Emission Strength"].default_value, b.inputs["Roughness"].default_value = strength, .08
     b.inputs["Base Color"].default_value = (.2, .1, .03, 1)
     return m
+
+
+def lamplight(name, centre, reach, core, rim, strength):
+    """a lit room seen through a window: brightest at centre, fading over reach"""
+    m, n, l, b = material(name)
+    where, away = n.new("ShaderNodeNewGeometry"), n.new("ShaderNodeVectorMath")
+    fade, mix = n.new("ShaderNodeMapRange"), n.new("ShaderNodeMixRGB")
+    away.operation, away.inputs[1].default_value = "DISTANCE", tuple(centre)
+    fade.inputs["From Max"].default_value = reach
+    mix.inputs[1].default_value, mix.inputs[2].default_value = (*core, 1), (*rim, 1)
+    l.new(where.outputs["Position"], away.inputs[0])
+    l.new(away.outputs["Value"], fade.inputs[0])
+    l.new(fade.outputs[0], mix.inputs[0])
+    l.new(mix.outputs[0], b.inputs["Emission Color"])
+    b.inputs["Emission Strength"].default_value, b.inputs["Base Color"].default_value = strength, (0, 0, 0, 1)
+    return m
