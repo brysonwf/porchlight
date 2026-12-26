@@ -23,7 +23,7 @@ class Notifier:
         hints = {"desktop-entry": GLib.Variant("s", "porchlight"), "urgency": GLib.Variant("y", 1)}
         try:
             res = self.bus.call_sync(NAME, PATH, NAME, "Notify",
-                                     GLib.Variant("(susssasa{sv}i)", ("Porchlight", 0, "security-high", title, body,
+                                     GLib.Variant("(susssasa{sv}i)", ("Porchlight", 0, "org.altbryson.Porchlight", title, body,
                                                                       list(actions), hints, -1)),
                                      GLib.VariantType("(u)"), Gio.DBusCallFlags.NONE, 3000, None)
         except GLib.Error as e:

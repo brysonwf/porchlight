@@ -1,7 +1,7 @@
 """The OpenSnitch UI service (the daemon connects to unix:///tmp/osui.sock). Every new connection is allowed
 ("allow until something is denied"), written to the catalog, and the first one of each group raises a
 swipe-down notification with Deny. A deny (notification or window) becomes a deny rule pushed to the daemon."""
-import ipaddress, os, queue, threading
+import ipaddress, os, queue, threading, time
 from opensnitch.proto import ui_pb2, ui_pb2_grpc
 from . import catalog, rules, who
 
@@ -16,6 +16,9 @@ def direction(conn):
     return "out"
 
 
+SEEN_EVERY = 10      # seconds between writes of seen.json (the daemon reports every second)
+
+
 class Service(ui_pb2_grpc.UIServicer):
     def __init__(self, on_new):
         self.groups = who.load_groups()
@@ -23,8 +26,32 @@ class Service(ui_pb2_grpc.UIServicer):
         self.commands = queue.Queue()   # Notification commands for the daemon
         self.known = {}                 # gid -> (match, path)
         self.lock = threading.Lock()
+        self.seen = catalog.seen()      # gid -> {"last": time, "count": n}
+        self.seen_changed, self.seen_saved = False, 0.0
+
+    def count(self, events):
+        """The daemon's report of connections its rules already answered: when each group last connected, how often."""
+        with self.lock:
+            if events:
+                gids = {rules.name_for(gid): gid for gid in catalog.decisions()}
+                for e in events:
+                    gid = gids.get(e.rule.name)
+                    if gid is None or e.rule.action != "allow":     # someone else's rule, or it never got out
+                        continue
+                    when = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(e.unixnano / 1e9 if e.unixnano else None))
+                    s = self.seen.setdefault(gid, {"last": when, "count": 0})
+                    s["last"] = max(s["last"], when)
+                    s["count"] += 1
+                    self.seen_changed = True
+            if self.seen_changed and time.monotonic() - self.seen_saved >= SEEN_EVERY:
+                catalog.save_seen(self.seen)
+                self.seen_changed, self.seen_saved = False, time.monotonic()
 
     def Ping(self, request, context):
+        try:
+            self.count(request.stats.events)
+        except Exception as e:          # bookkeeping must never cost the firewall its answer
+            print("could not count connections:", e, flush=True)
         return ui_pb2.PingReply(id=request.id)
 
     def Subscribe(self, request, context):

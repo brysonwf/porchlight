@@ -11,13 +11,17 @@ install -Dm755 "$D/porchlight" "$R/usr/local/bin/porchlight"
 install -d "$R/usr/share/porchlight/porchlightlib"
 install -m644 "$D"/porchlightlib/*.py "$R/usr/share/porchlight/porchlightlib/"
 install -d "$R/usr/local/share/applications"
+for s in 512 256 128 64 48 32; do
+    install -Dm644 "$D/icons/$s.png" "$R/usr/share/icons/hicolor/${s}x$s/apps/org.altbryson.Porchlight.png"
+done
+gtk-update-icon-cache -qtf "$R/usr/share/icons/hicolor" 2>/dev/null || true
 cat > "$R/usr/local/share/applications/org.altbryson.Porchlight.desktop" << 'EOT'
 [Desktop Entry]
 Type=Application
 Name=Porchlight
 Comment=Firewall: who connected, in and out
 Exec=/usr/local/bin/porchlight
-Icon=security-high
+Icon=org.altbryson.Porchlight
 Categories=Network;Security;
 X-Purism-FormFactor=Workstation;Mobile;
 EOT
