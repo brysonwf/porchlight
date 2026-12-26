@@ -3,8 +3,8 @@
 """Porchlight - a phone firewall that stays out of the way (OpenSnitch UI).
 
 Every new connection is allowed and catalogued; the first time an app connects you get a swipe-down notification
-("Firefox connected to example.com") with Deny. Open the app to see every app's connections (Out) and what listens
-on the phone (In), and switch any app off. Groups (carrier, system, Android) are judged as one.
+("Firefox connected to example.com") with Deny. Open the app to see every app's connections and what listens
+on the phone, and tap an app to switch it off. Groups (carrier, system, Android) are judged as one.
 
   porchlight            the window
   porchlight --service  the background part (systemd user service): OpenSnitch's UI socket + notifications
@@ -22,7 +22,7 @@ def service():
     import grpc
     from gi.repository import GLib
     from opensnitch.proto import ui_pb2_grpc
-    from porchlightlib import notify, service as svc
+    from porchlightlib import apps, notify, service as svc
     loop = GLib.MainLoop()
     holder = {}
 
@@ -35,7 +35,9 @@ def service():
     notifier = notify.Notifier(on_action)
 
     def on_new(gid, title, host, why):
-        GLib.idle_add(lambda: notifier.show(title.replace(" wants to connect", " connected"), "to %s. %s" % (host, why), gid) and False)
+        icon = apps.icon_of(gid, gid[4:] if gid.startswith("app:") else "", apps.icons())      # of the app, or else ours
+        GLib.idle_add(lambda: notifier.show(title.replace(" wants to connect", " connected"), "to %s. %s" % (host, why), gid,
+                                            icon=icon) and False)
 
     holder["svc"] = svc.Service(on_new)
     path = SOCKET.split("unix://", 1)[-1]

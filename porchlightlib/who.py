@@ -128,3 +128,10 @@ def classify(conn, groups):
     if app:
         return "app:" + app[0], "%s wants to connect" % app[0], "An app you installed.", None
     return "unknown", "Something unknown wants to connect", "A program that is not an installed app: %s" % who, None
+
+def remembered(gid, groups, entries):
+    """(match, path) of a group the firewall no longer asks about since we started: from what was written down before"""
+    path = next((e.get("path") for e in reversed(entries) if e["group"] == gid), None)
+    procs = groups.get(gid, {}).get("processes")
+    match = ("process.path", r"^(.*/)?(%s)$" % "|".join(re.escape(x) for x in sorted(set(procs)))) if procs else None
+    return match, path

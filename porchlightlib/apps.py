@@ -1,6 +1,6 @@
-"""The rows of the "Apps that connected" list, from the catalog: a readable name, where the app came from, when it first
+"""The rows of the list of apps, from the catalog: a readable name, where the app came from, when it first
 and last connected, how often and where to. No GTK in here."""
-import datetime, glob, gzip, os, re, subprocess, time
+import datetime, glob, gzip, os, re, socket, subprocess, time
 from . import who
 
 PHONE, LATER, UNKNOWN = "Phone", "Installed later", "Unknown"
@@ -9,20 +9,30 @@ NAMES = {"tailscaled": "Tailscale", "sshd": "SSH server", "ssh": "SSH", "syncthi
          "systemd-resolved": "Name lookup (DNS)", "dnsmasq": "Name lookup (DNS)", "wpa_supplicant": "Wi-Fi",
          "goa-daemon": "Online accounts", "gvfsd-http": "File manager (web)", "pipewire": "Sound", "code": "Visual Studio Code"}
 USER_DIRS = ("/home/", "/root/", "/opt/", "/usr/local/", "/var/lib/flatpak/", "/app/", "/snap/")
+APP_DIRS = ("/usr/share/applications", "/var/lib/flatpak/exports/share/applications", "/usr/local/share/applications",
+            os.path.expanduser("~/.local/share/flatpak/exports/share/applications"), os.path.expanduser("~/.local/share/applications"))
+GROUP_ICONS = {"carrier": "network-cellular-symbolic", "system": "computer", "android": "phone"}
 OS_PRIORITIES = ("required", "important", "standard")
 DPKG_LOG = "/var/log/dpkg.log"
 
 
-def rows(entries, seen, decided):
-    """group -> row, for the groups that connected out. entries: oldest first (catalog.load)."""
+def rows(entries, seen, decided, listeners=(), groups={}):
+    """group -> row, one per app: what it did outwards, and what it listens on. entries: oldest first (catalog.load);
+    listeners: from listening(); groups: who.load_groups(). A listener that no app here owns gets a row of its own,
+    without a rule: the firewall only judges what goes out."""
     out = {}
     for e in entries:
-        if e.get("direction", "out") != "out":
+        r = out.setdefault(e["group"], {"gid": e["group"], "first": e["time"], "last": e["time"], "count": 0, "hosts": [],
+                                        "out": False, "in": False, "ports": [], "visitors": [], "rule": True})
+        r["title"], r["path"] = e["title"], e.get("path", "")
+        if e.get("direction", "out") != "out":  # someone came in: that is not where the app goes
+            r["in"] = True
+            if e["host"] not in r["visitors"]:
+                r["visitors"].insert(0, e["host"])
             continue
-        r = out.setdefault(e["group"], {"gid": e["group"], "first": e["time"], "last": e["time"], "count": 0, "hosts": []})
+        r["out"] = True
         r["first"], r["last"] = min(r["first"], e["time"]), max(r["last"], e["time"])
         r["count"] += 1
-        r["title"], r["path"] = e["title"], e.get("path", "")
         host = "%s:%s" % (e["host"], e["port"])
         if host in r["hosts"]:
             r["hosts"].remove(host)
@@ -32,14 +42,36 @@ def rows(entries, seen, decided):
         r["last"] = max(r["last"], s.get("last", ""))
         r["count"] = max(r["count"], s.get("count", 0))
         r["allowed"] = decided.get(gid, {}).get("action") != "deny"
+    owners = {r["path"]: r for r in out.values() if r["path"]}
+    for proto, _ip, port, prog in listeners:
+        gid = next((g for g, d in groups.items() if prog and os.path.basename(prog) in d.get("processes", [])), None)
+        r = out.get(gid) or owners.get(prog)
+        if r is None:
+            gid = gid or "listen:" + (prog or str(port))
+            r = out.setdefault(gid, {"gid": gid, "first": "", "last": "", "count": 0, "hosts": [], "out": False, "in": True, "ports": [], "visitors": [],
+                                     "rule": False, "allowed": True, "path": prog, "title": "" if prog else port_name(port)})
+        r["in"] = True
+        port = "%d (%s)" % (port, proto)
+        if port not in r["ports"]:
+            r["ports"].append(port)
     return out
+
+
+def port_name(port):
+    """for a listener whose program we may not see: another user's, or the system's"""
+    try:
+        return "Port %d (%s)" % (port, socket.getservbyport(port))
+    except OSError:
+        return "Port %d" % port
 
 
 def name_of(gid, title, path, app_name=None):
     """app_name: the name in the app entry of the package the program came with, if any."""
     if gid.startswith("app:"):
         return gid[4:]
-    if not gid.startswith("unknown"):           # a group: "Your carrier (AT&T) wants to connect"
+    if gid.startswith("listen:") and not path:
+        return title
+    if not gid.startswith(("unknown", "listen:")):           # a group: "Your carrier (AT&T) wants to connect"
         return title.replace(" wants to connect", "")
     prog = os.path.basename(path)
     if who.INTERPRETERS.match(prog):            # the entry covers every script it runs, so no script to name
@@ -47,11 +79,35 @@ def name_of(gid, title, path, app_name=None):
     return NAMES.get(prog) or app_name or prog or "Unknown program"
 
 
+def icons(dirs=APP_DIRS):
+    """app name -> its icon (a name in the icon theme, or a file), from the app entries; the user's own entries win.
+    Not from Waydroid's: an Android Calendar is another app than the Calendar that connected."""
+    out = {}
+    for f in (f for d in dirs for f in sorted(glob.glob(d + "/*.desktop"))):
+        try:
+            with open(f, errors="replace") as d:
+                main = d.read().split("\n[Desktop Action")[0]
+        except OSError:
+            continue
+        name, icon = (re.search(r"^%s=(.+)$" % k, main, re.M) for k in ("Name", "Icon"))
+        if name and icon and not re.search(r"^Exec=(\S*/)?waydroid ", main, re.M):
+            out[name.group(1).strip()] = icon.group(1).strip()
+    return out
+
+
+def icon_of(gid, name, known):
+    """The icon of the app that connected, or None. known: from icons()"""
+    icon = GROUP_ICONS.get(gid) or known.get(name)
+    return None if icon and icon.startswith("/") and not os.path.exists(icon) else icon
+
+
 def origin_of(gid, path, package=None):
     """Did it come with the phone's system? package: from packages(), or None when no package has the file."""
     if gid in ("carrier", "system"):
         return PHONE
-    if gid.startswith("unknown") and who.INTERPRETERS.match(os.path.basename(path)):
+    if gid.startswith("listen:") and not path:
+        return UNKNOWN
+    if gid.startswith(("unknown", "listen:")) and who.INTERPRETERS.match(os.path.basename(path)):
         return UNKNOWN
     if path.startswith(USER_DIRS):
         return LATER

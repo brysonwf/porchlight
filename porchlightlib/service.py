@@ -90,7 +90,7 @@ class Service(ui_pb2_grpc.UIServicer):
         """Deny (or allow again) a group: remember it and push the rule to the daemon."""
         catalog.decide(gid, action)
         with self.lock:
-            match, path = self.known.get(gid, (None, None))
+            match, path = self.known.get(gid) or who.remembered(gid, self.groups, catalog.load(limit=1000000))
         if match or path:
             self.commands.put(rules.change(rules.make(gid, match, path, action)))
         print("%s -> %s" % (gid, action), flush=True)

@@ -1,7 +1,7 @@
 """python3 -m unittest discover tests"""
-import os, sys, time, unittest
+import os, sys, tempfile, time, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from porchlightlib import apps
+from porchlightlib import apps, who
 
 
 def entry(gid, when, host="a.example", direction="out", path="/usr/bin/x"):
@@ -47,6 +47,37 @@ class Rows(unittest.TestCase):
         until = apps.built_until(time.mktime((2026, 11, 19, 8, 0, 0, 0, 0, -1)))
         self.assertEqual(until, "2026-11-19 22:00:00")
         self.assertEqual(apps.built_until(0), "")
+
+    def test_ways(self):
+        log = [entry("app:A", "2026-12-01 10:00:00", path="/usr/bin/a"), entry("system", "2026-12-01 10:00:00", path="/usr/bin/apt")]
+        found = [("tcp", "::", 8080, "/usr/bin/a"), ("tcp", "0.0.0.0", 8080, "/usr/bin/a"), ("udp", "::", 5353, "/usr/sbin/avahi-daemon"),
+                 ("tcp", "::", 22, ""), ("tcp", "::", 9, "/usr/bin/new")]
+        r = apps.rows(log, {}, {}, found, {"system": {"processes": ["apt", "avahi-daemon"]}})
+        self.assertEqual((r["app:A"]["out"], r["app:A"]["in"], r["app:A"]["ports"]), (True, True, ["8080 (tcp)"]))
+        self.assertEqual(r["system"]["ports"], ["5353 (udp)"])
+        self.assertEqual((r["listen:22"]["out"], r["listen:22"]["rule"], r["listen:22"]["title"][:7]), (False, False, "Port 22"))
+        self.assertEqual(apps.name_of("listen:/usr/bin/new", "", "/usr/bin/new"), "new")
+        self.assertEqual(len(r), 4)
+
+    def test_remembered(self):
+        log = [entry("app:A", "1", path="/old/a"), entry("app:A", "2", path="/usr/bin/a"), entry("system", "3", path="/usr/bin/apt")]
+        groups = {"system": {"processes": ["apt", "http"]}}
+        self.assertEqual(who.remembered("app:A", groups, log), (None, "/usr/bin/a"))
+        self.assertEqual(who.remembered("system", groups, log)[0], ("process.path", "^(.*/)?(apt|http)$"))
+        self.assertEqual(who.remembered("app:B", groups, log), (None, None))
+
+    def test_icons(self):
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+            for d, f, text in ((a, "x.desktop", "Name=X\nIcon=x-old"), (b, "x.desktop", "Name=X\nIcon=x-new\n[Desktop Action n]\nIcon=other"),
+                               (a, "none.desktop", "Name=None"), (b, "w.desktop", "Name=X\nExec=waydroid app launch x\nIcon=android")):
+                with open(os.path.join(d, f), "w") as out:
+                    out.write("[Desktop Entry]\n" + text + "\n")
+            known = apps.icons((a, b))
+        self.assertEqual(known, {"X": "x-new"})
+        self.assertEqual(apps.icon_of("app:X", "X", known), "x-new")
+        self.assertEqual(apps.icon_of("system", "The system", known), "computer")
+        self.assertIsNone(apps.icon_of("unknown:y", "y", known))
+        self.assertIsNone(apps.icon_of("app:Z", "Z", {"Z": "/not/there.png"}))
 
     def test_auto(self):
         self.assertEqual(apps.auto_installed("Package: a\nAuto-Installed: 1\n\nPackage: b\nAuto-Installed: 0\n"), {"a"})
