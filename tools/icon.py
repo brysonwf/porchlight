@@ -1,315 +1,184 @@
-"""Renders the app's icon: an old board shack at night, leaning and shored up, lit by its porch light.
-Blender as a Python module (pip install bpy):  python icon.py OUT.png [SAMPLES] [SIZE]"""
-import math, random, sys
-import bpy
-from mathutils import Matrix, Vector
-from icon_materials import material, plain, ramp, rusty, wood
+"""Draws Porchlight's icon: an old shack that leans, shored up, windows boarded, the door ajar and the porch light on.
+One 3D model seen by one camera, flat faces with soft shading - the look of Doorman's icon.
+  python3 tools/icon.py  ->  org.altbryson.Porchlight.svg
+Space: x to the right, h up, z towards you; the front wall is z = 0, the porch floor h = 0."""
+import math, os
 
-OUT, SAMPLES, SIZE = sys.argv[1], int((sys.argv[2:] or [96])[0]), int((sys.argv[3:] or [1024])[0])
-random.seed(7)
-R = random.uniform
-bpy.ops.wm.read_factory_settings(use_empty=True)
-scene = bpy.context.scene
-LEAN = Matrix(((1, 0, .15, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1)))     # it is slowly falling to the right
-W, WALL, PEAK, DEPTH = 1.5, 1.85, 3.15, 2.6
-SLOPE = (PEAK - WALL) / W
-
-OLD = wood("old", (.045, .037, .032), (.19, .165, .145), (.42, .385, .345))
-DOOR = wood("door", (.03, .018, .012), (.12, .07, .042), (.23, .145, .09))
-NEWER = wood("newer", (.1, .068, .042), (.32, .235, .155), (.52, .41, .285))
-TIN, STRAP = rusty("tin", (.36, .37, .38), .47), rusty("strap", (.3, .31, .33), .56)
-BLACK, GLASS = plain("black", (.004, .004, .005), 1), plain("glass", (.01, .013, .018), .08)
-IRON, STONE = plain("iron", (.018, .02, .022), .45, .6), rusty("stone", (.2, .19, .18), .9)
+LEAN = .15
+CAM_H, CAM_Z = 470, 640
+W, WALL, PEAK, DEPTH = 62, 76, 128, 62          # half the width, wall and roof height, how far back it goes
+PITCH = (PEAK - WALL) / W
+SCALE, DX, DY = 1.27, 117, -330
+out = []
 
 
-# --- building ---
-def add(name, verts, faces, mat, uvs=None, lean=True, smooth=False):
-    me = bpy.data.meshes.new(name)
-    me.from_pydata([tuple(LEAN @ Vector(v)) if lean else tuple(v) for v in verts], [], faces)
-    if uvs:
-        layer = me.uv_layers.new()
-        for loop in me.loops:
-            layer.data[loop.index].uv = uvs[loop.vertex_index]
-    me.materials.append(mat)
-    for p in me.polygons:
-        p.use_smooth = smooth
-    o = bpy.data.objects.new(name, me)
-    scene.collection.objects.link(o)
-    return o
+def see(p, lean=True):
+    x, h, z = p
+    k = SCALE * 563 / (CAM_Z - z)
+    return DX + (x + (LEAN * h if lean else 0)) * k, DY + (CAM_H - h) * k
 
 
-def board(a, b, width, thick, mat, face=(0, -1, 0), lean=True, wobble=.004, bevel=.005):
-    """a plank from a to b, its broad side looking toward `face`; slightly uneven along its length"""
-    a, b = Vector(a), Vector(b)
-    d = (b - a).normalized()
-    n = (Vector(face) - d * Vector(face).dot(d)).normalized()
-    s = d.cross(n)
-    steps, verts, uvs, faces = 7, [], [], []
-    u0, v0 = R(0, 50), R(0, 50)
-    for i in range(steps + 1):
-        c = a.lerp(b, i / steps) + s * R(-wobble, wobble) + n * R(-wobble, wobble)
-        w, v = width / 2 + R(-wobble, wobble), v0 + (b - a).length * i / steps
-        for k, (x, y) in enumerate(((-1, 0), (1, 0), (1, 1), (-1, 1))):
-            verts.append(c + s * w * x + n * thick * y)
-            uvs.append((u0 + (0, width, width + thick, -thick)[k], v))
-    for i in range(steps):
-        for k in range(4):
-            j = (k + 1) % 4
-            faces.append((i * 4 + k, i * 4 + j, i * 4 + 4 + j, i * 4 + 4 + k))
-    faces += [(3, 2, 1, 0), tuple(steps * 4 + k for k in range(4))]
-    o = add("board", verts, faces, mat, uvs, lean)
-    if bevel:
-        mod = o.modifiers.new("b", "BEVEL")
-        mod.width, mod.segments, mod.limit_method = bevel, 2, "ANGLE"
-    return o
+def d(points, lean=True, close=True):
+    return "M" + "L".join("%.1f %.1f" % see(p, lean) for p in points) + ("z" if close else "")
 
 
-def box(lo, hi, mat, lean=True):
-    v = [(x, y, z) for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])]
-    return add("box", v, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)], mat, lean=lean)
+def face(points, color, lean=True, o=1):
+    out.append('<path d="%s" fill="%s"%s/>' % (d(points, lean), color, "" if o == 1 else ' opacity="%g"' % o))
 
 
-def nail(p, r=.011, lean=True):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=6, radius=r, location=LEAN @ Vector(p) if lean else p)
-    o = bpy.context.object
-    o.scale = (1, .45, 1)
-    o.data.materials.append(IRON)
+def line(points, color, w, lean=True, o=1):
+    out.append('<path d="%s" fill="none" stroke="%s" stroke-width="%g" stroke-linecap="round" stroke-linejoin="round"%s/>'
+               % (d(points, lean, False), color, w, "" if o == 1 else ' opacity="%g"' % o))
 
 
-def nailed(a, b, width, thick, mat, y):
-    """a plank nailed flat on the front, two nails at each end"""
-    board((a[0], y, a[1]), (b[0], y, b[1]), width, thick, mat, wobble=.0022)
-    d = (Vector(b) - Vector(a)).normalized()
-    for end, sign in ((Vector(a), 1), (Vector(b), -1)):
-        for side in (-1, 1):
-            p = end + d * sign * .05 + Vector((-d.y, d.x)) * side * width * .24
-            nail((p.x, y - thick - .003, p.y))
+def dot(p, r, color, lean=True):
+    out.append('<circle cx="%.1f" cy="%.1f" r="%g" fill="%s"/>' % (*see(p, lean), r, color))
 
 
-# front and right wall: upright boards with gaps, darkness behind
-x = -W
-while x < W - .03:
-    w = min(R(.13, .2), W - x)
-    mid = x + w / 2
-    top = PEAK - abs(mid) * SLOPE - .02
-    board((mid, R(-.006, .006), R(.02, .07)), (mid + R(-.008, .008), R(-.006, .006), top), w - R(.006, .016), .022, OLD)
-    x += w
-y = 0
-while y < DEPTH:
-    w = R(.13, .2)
-    board((W, y + w / 2, R(.02, .07)), (W, y + w / 2, WALL), w - R(.006, .016), .022, OLD, face=(1, 0, 0))
-    y += w
-add("dark", [(-W + .02, .03, 0), (W - .02, .03, 0), (W - .02, .03, WALL), (0, .03, PEAK - .05), (-W + .02, .03, WALL),
-             (W - .02, DEPTH, 0), (W - .02, DEPTH, WALL)], [(0, 1, 2, 3, 4), (1, 5, 6, 2)], BLACK)
-for cx in (-W + .05, W - .05):                                              # corner boards
-    board((cx, -.022, .01), (cx, -.022, WALL + .02), .11, .025, OLD)
-board((W + .022, .05, .01), (W + .022, .05, WALL), .1, .025, OLD, face=(1, 0, 0))
-
-# door
-box((-.44, -.03, .1), (.44, -.02, 1.86), BLACK)
-for i in range(5):
-    cx = -.35 + i * .175
-    board((cx, -.03, .12), (cx, -.03, 1.84), .168, .02, DOOR)
-for z in (.42, 1.55):
-    board((-.41, -.05, z), (.41, -.05, z + .01), .13, .02, DOOR)
-board((-.36, -.05, .5), (.36, -.05, 1.47), .11, .018, DOOR)
-for cx in (-.48, .48):
-    board((cx, -.022, .08), (cx, -.022, 1.95), .1, .045, OLD)
-board((-.56, -.022, 1.93), (.56, -.022, 1.915), .12, .05, OLD)
-for z in (.42, 1.55):                                                       # strap hinges
-    board((-.44, -.072, z + .005), (-.12, -.072, z + .005), .04, .006, STRAP, wobble=0, bevel=.002)
-    for hx in (-.38, -.27, -.16):
-        nail((hx, -.08, z + .005), .01)
-board((.33, -.075, .93), (.33, -.075, 1.1), .024, .03, IRON, wobble=0)
-
-# boarded-up windows
-for cx, lines in ((-.98, (((-.36, 1.38), (.33, 1.45), .15), ((-.33, 1.2), (.36, 1.14), .14), ((-.34, .98), (.32, 1.02), .13))),
-                  (.98, (((-.34, 1.44), (.35, 1.36), .14), ((-.35, 1.02), (.34, 1.2), .15)))):
-    box((cx - .24, -.028, .92), (cx + .24, -.024, 1.52), GLASS)
-    for sx in (-.26, .26):
-        board((cx + sx, -.022, .88), (cx + sx, -.022, 1.56), .07, .035, OLD)
-    for z in (.88, 1.55):
-        board((cx - .31, -.022, z), (cx + .31, -.022, z), .075, .04, OLD)
-    board((cx, -.028, .9), (cx, -.028, 1.54), .03, .015, OLD)
-    for i, (a, b, w) in enumerate(lines):
-        nailed((cx + a[0], a[1]), (cx + b[0], b[1]), w, .022, NEWER if i != 1 else OLD, -.064)
-
-# shored up: a long repair plank, steel straps round the corner, an upright post and beam under the low eave
-nailed((.6, .4), (1.46, .36), .15, .025, NEWER, -.05)
-nailed((-1.46, .55), (-.6, .5), .14, .025, NEWER, -.05)
-for z in (.68, 1.7):
-    board((1.12, -.05, z), (1.56, -.05, z), .055, .006, STRAP, wobble=0, bevel=.002)
-    board((1.55, -.05, z), (1.55, .5, z), .055, .006, STRAP, face=(1, 0, 0), wobble=0, bevel=.002)
-    for hx in (1.17, 1.28, 1.39):
-        nail((hx, -.058, z), .014)
-px, ptop = 1.98, 1.42
-board((px, -.12, .19), (px, -.12, ptop), .15, .15, NEWER, lean=False, wobble=.003, bevel=.012)
-board((px, -.34, ptop - .01), (px + .01, 1.5, ptop - .01), .15, .14, NEWER, face=(0, 0, 1), lean=False, wobble=.003, bevel=.012)
-box((px - .19, -.38, 0), (px + .19, -.02, .19), STONE, lean=False).modifiers.new("b", "BEVEL").width = .015
-for z in (1.24, 1.34):
-    nail((px, -.275, z), .017, lean=False)
+def block(x0, h0, z0, x1, h1, z1, top, front, lean=True, edge="#fff3da"):
+    """a box: the upper side and the front are what the camera sees"""
+    face([(x0, h1, z0), (x1, h1, z0), (x1, h1, z1), (x0, h1, z1)], top, lean)
+    face([(x0, h1, z1), (x1, h1, z1), (x1, h0, z1), (x0, h0, z1)], front, lean)
+    line([(x0 + .5, h1, z1), (x1 - .5, h1, z1)], edge, 1.1, lean, .8)
 
 
-# roof: rusty corrugated sheets on rafters
-def sheet(side, y0, y1, lift, reach):
-    verts, faces, nu, nv = [], [], 90, 5
-    for i in range(nu + 1):
-        yy = y0 + (y1 - y0) * i / nu
-        for j in range(nv + 1):
-            t = -.01 + reach * j / nv
-            z = PEAK + .07 + lift - t * SLOPE + .016 * math.sin(yy * 2 * math.pi / .085) - (.03 * (j / nv) ** 3 * math.sin(yy * 3 + side))
-            verts.append((side * t, yy, z))
-    for i in range(nu):
-        for j in range(nv):
-            a = i * (nv + 1) + j
-            faces.append((a, a + 1, a + nv + 2, a + nv + 1))
-    o = add("tin", verts, faces, TIN, smooth=True)
-    mod = o.modifiers.new("s", "SOLIDIFY")
-    mod.thickness = .008
+def plank(x0, h0, x1, h1, wide, color, z=2.5):
+    """a board nailed flat on the front: its shadow, itself, a light upper edge, a nail at each end"""
+    n = math.hypot(x1 - x0, h1 - h0)
+    ux, uh = (x1 - x0) / n, (h1 - h0) / n
+    sx, sh = -uh * wide / 2, ux * wide / 2
+    q = [(x0 + sx, h0 + sh, z), (x1 + sx, h1 + sh, z), (x1 - sx, h1 - sh, z), (x0 - sx, h0 - sh, z)]
+    face([(x + .8, h - 1.8, 0) for x, h, _ in q], "#2c1c10", o=.45)
+    face(q, color)
+    line(q[:2], "#fff0d2", 1, o=.85)
+    line(q[2:], "#6d4c2e", .9, o=.8)
+    for x, h, s in ((x0, h0, 1), (x1, h1, -1)):
+        dot((x + ux * s * 3, h + uh * s * 3, z), 1.05, "#4a3725")
 
 
-for side in (-1, 1):
-    for i, (y0, y1) in enumerate(((-.42, .5), (.44, 1.4), (1.34, 2.3), (2.24, 3))):
-        sheet(side, y0, y1, .012 * (i % 2), 1.86 + R(-.03, .03))
-    for y in (-.36, -.03):                                                  # barge board and first rafter
-        board((0, y, PEAK - .02), (side * 1.8, y, PEAK - .02 - 1.8 * SLOPE), .15, .035, OLD)
-board((0, -.44, PEAK + .1), (0, 3, PEAK + .1), .2, .012, STRAP, face=(0, 0, 1))
-
-# step and ground
-for i, z in enumerate((.1,)):
-    board((-.6, -.1, z), (.62, -.12, z), .02, .02, NEWER, lean=False)
-board((-.62, -.27, .1), (.62, -.29, .1), .34, .045, NEWER, face=(0, 0, 1), lean=False)
-for sx in (-.5, .5):
-    box((sx - .08, -.4, 0), (sx + .08, -.12, .1), STONE, lean=False)
+def roof_h(x):
+    return PEAK - abs(x) * PITCH
 
 
-def height(gx, gy):
-    return .03 * math.sin(gx * 2.1 + 1) * math.sin(gy * 1.7) - .015
+def gradient(name, *stops, kind="linear", at='x1="0" y1="0" x2="0" y2="1"'):
+    return '<%sGradient id="%s" %s>%s</%sGradient>' % (kind, name, at if kind == "linear" else "", "".join(
+        '<stop offset="%g" stop-color="%s"%s/>' % (s[0], s[1], ' stop-opacity="%g"' % s[2] if len(s) > 2 else "") for s in stops), kind)
 
 
-n, verts, faces = 80, [], []
-for i in range(n + 1):
-    for j in range(n + 1):
-        gx, gy = -8 + 16 * i / n, -5 + 14 * j / n
-        verts.append((gx, gy, height(gx, gy)))
-faces = [(i * (n + 1) + j, (i + 1) * (n + 1) + j, (i + 1) * (n + 1) + j + 1, i * (n + 1) + j + 1) for i in range(n) for j in range(n)]
-dirt, dn, dl, db = material("dirt")
-dt = dn.new("ShaderNodeTexNoise")
-dt.inputs["Scale"].default_value, dt.inputs["Detail"].default_value = 9, 12
-dr = ramp(dn, (.35, (.02, .014, .008)), (.7, (.085, .06, .034)))
-dbump = dn.new("ShaderNodeBump")
-dbump.inputs["Distance"].default_value = .05
-dc = dn.new("ShaderNodeTexCoord")
-dl.new(dc.outputs["Object"], dt.inputs["Vector"])
-dl.new(dt.outputs[0], dr.inputs[0])
-dl.new(dr.outputs[0], db.inputs["Base Color"])
-db.inputs["Specular IOR Level"].default_value = .1
-dl.new(dt.outputs[0], dbump.inputs["Height"])
-dl.new(dbump.outputs[0], db.inputs["Normal"])
-add("ground", verts, faces, dirt, lean=False, smooth=True)
-for color in ((.09, .1, .03), (.15, .125, .05), (.05, .065, .02)):          # dry and green grass, thin on the path
-    verts, faces = [], []
-    for _ in range(26000):
-        gx, gy = R(-4.5, 5), R(-3.2, 4)
-        if (-1.55 < gx < 1.6 and gy > -.02) or (abs(gx) < .75 + R(-.2, .3) and gy < 0 and R(0, 1) < .93):
-            continue
-        h = R(.04, .13) * (1.9 if -.35 < gy < .3 or 1.4 < gx < 2.4 else 1)
-        t, bend = R(0, math.pi), h * .6
-        g = Vector((gx, gy, height(gx, gy)))
-        s = Vector((math.cos(t), math.sin(t), 0)) * .005
-        k = len(verts)
-        verts += [g - s, g + s, g + Vector((R(-bend, bend), R(-bend, bend), h))]
-        faces.append((k, k + 1, k + 2))
-    add("grass", verts, faces, plain("grass", color, .9), lean=False)
+DEFS = [gradient("b0", (0, "#d9bf97"), (1, "#a98a61")), gradient("b1", (0, "#cbb089"), (1, "#987951")), gradient("b2", (0, "#e0c9a4"), (1, "#b19169")),
+        gradient("new", (0, "#f0d9ae"), (1, "#d2ae78")), gradient("trim", (0, "#b8956a"), (1, "#8d6c46")),
+        gradient("door", (0, "#9a6238"), (1, "#6f4223")), gradient("deck", (0, "#a98a62"), (1, "#d3b88d")), gradient("deckfront", (0, "#9a7a50"), (1, "#6f5433")),
+        gradient("roofl", (0, "#c9744a"), (1, "#9a4b2c")), gradient("roofr", (0, "#a9552f"), (1, "#7a381f")), gradient("tin", (0, "#b9bec8"), (1, "#868c98")),
+        gradient("barge", (0, "#a5835a"), (1, "#7b5c3a")), gradient("shade", (0, "#4d5262"), (1, "#2a2d37")),
+        gradient("inside", (0, "#ffe9a6"), (.6, "#ffc04d"), (1, "#f08a24")),
+        gradient("ground", (0, "#000", .42), (1, "#000", 0), kind="radial"), gradient("glow", (0, "#fff2b8", .95), (.35, "#ffd257", .55), (1, "#ffb52e", 0), kind="radial"),
+        gradient("spill", (0, "#fff0b0", .95), (1, "#ffc24a", .15))]
 
-# the porch light: a barn lamp on a gooseneck, hanging straight although the wall does not
-foot = LEAN @ Vector((0, -.03, 2.5))
-lamp = foot + Vector((0, -.4, -.02))
-curve = bpy.data.curves.new("neck", "CURVE")
-curve.dimensions, curve.bevel_depth = "3D", .017
-sp = curve.splines.new("BEZIER")
-sp.bezier_points.add(2)
-for p, c in zip(sp.bezier_points, (foot, foot + Vector((0, -.24, .2)), lamp + Vector((0, 0, .02)))):
-    p.co, p.handle_left_type, p.handle_right_type = c, "AUTO", "AUTO"
-neck = bpy.data.objects.new("neck", curve)
-curve.materials.append(IRON)
-scene.collection.objects.link(neck)
-bpy.ops.mesh.primitive_cylinder_add(radius=.06, depth=.03, location=foot, rotation=(math.pi / 2, 0, 0))
-bpy.context.object.data.materials.append(IRON)
-profile, verts, faces = ((.035, .05), (.045, -.02), (.08, -.05), (.17, -.1), (.215, -.15), (.22, -.165)), [], []
-for r, z in profile:
-    for i in range(48):
-        a = i * math.pi / 24
-        verts.append(lamp + Vector((r * math.cos(a), r * math.sin(a), z)))
-for k in range(len(profile) - 1):
-    for i in range(48):
-        faces.append((k * 48 + i, k * 48 + (i + 1) % 48, k * 48 + 48 + (i + 1) % 48, k * 48 + 48 + i))
-shade = add("shade", verts, faces, IRON, lean=False, smooth=True)
-shade.modifiers.new("s", "SOLIDIFY").thickness = .006
-bpy.ops.mesh.primitive_uv_sphere_add(radius=.075, location=lamp + Vector((0, 0, -.15)))
-bulb = bpy.context.object
-bulb.data.materials.append(plain("bulb", (1, .72, .36), .3, 0, 45))
-bulb.visible_shadow = False
+# the ground's shadow and the porch it stands on
+gx, gy = see((8, -13, 34), False)
+out.append('<ellipse cx="%.1f" cy="%.1f" rx="118" ry="13" fill="url(#ground)"/>' % (gx, gy + 3))
+block(-72, -13, -10, 90, 0, 34, "url(#deck)", "url(#deckfront)", False)
+for x in range(-58, 88, 14):
+    line([(x, 0, 2), (x, 0, 33)], "#7d6140", 1, False, .75)
+    line([(x, -1, 34), (x, -12, 34)], "#59422a", 1, False, .7)
+
+# front wall: old upright boards
+face([(-W, 0, 0), (W, 0, 0), (W, WALL, 0), (0, PEAK, 0), (-W, WALL, 0)], "#3a2818")
+n = 10
+for i in range(n):
+    a, b = -W + 2 * W * i / n + .45, -W + 2 * W * (i + 1) / n - .45
+    low = (.6, 0, 1.6, .3, 1)[i % 5]
+    pts = [(a, low, 0), (b, low, 0), (b, roof_h(b), 0)] + ([(0, PEAK, 0)] if a < 0 < b else []) + [(a, roof_h(a), 0)]
+    face(pts, "url(#b%d)" % ((i * 2 + i // 3) % 3))
+    m = a + (b - a) * (.3 + .4 * (i % 2))
+    line([(m, 10 + 5 * (i % 4), 0), (m + .8, 28 + 6 * (i % 3), 0)], "#7f6240", .8, o=.55)
+face([(-W, 0, 0), (W, 0, 0), (W, 5, 0), (-W, 5, 0)], "#2c1c10", o=.28)
+gl = see((0, 100, 8))
+out.append('<circle cx="%.1f" cy="%.1f" r="50" fill="url(#glow)"/>' % (gl[0], gl[1] + 5))
+face([(-W, WALL, 0), (0, PEAK, 0), (W, WALL, 0), (W, WALL - 11, 0), (0, PEAK - 12, 0), (-W, WALL - 11, 0)], "#2c1c10", o=.38)
+
+# windows, boarded up
+for cx in (-41, 41):
+    face([(cx - 14, 32, 1), (cx + 14, 32, 1), (cx + 14, 63, 1), (cx - 14, 63, 1)], "url(#trim)")
+    line([(cx - 14, 63, 1), (cx + 14, 63, 1)], "#fff0d2", 1, o=.7)
+    face([(cx - 10.5, 35.5, 1), (cx + 10.5, 35.5, 1), (cx + 10.5, 59.5, 1), (cx - 10.5, 59.5, 1)], "url(#shade)")
+plank(-58, 57, -24, 54, 7.5, "url(#new)")
+plank(-58, 37, -25, 40, 7.5, "url(#b2)")
+plank(-57, 40.5, -25, 55, 7.5, "url(#new)", 4)
+plank(24, 55, 58, 58, 7.5, "url(#b2)")
+plank(24, 40, 58, 49, 7.5, "url(#new)", 4)
+# repairs near the floor
+plank(-60, 17, -24, 14.5, 8.5, "url(#new)")
+plank(24, 13.5, 61, 17, 8.5, "url(#new)")
+
+# doorway: a warm room behind it, the door swung out towards you, light across the porch
+L, R_, TOP = -17, 17, 72
+face([(L - 5, 0, 1), (R_ + 5, 0, 1), (R_ + 5, TOP + 6, 1), (L - 5, TOP + 6, 1)], "url(#trim)")
+line([(L - 5, TOP + 6, 1), (R_ + 5, TOP + 6, 1)], "#fff0d2", 1.2, o=.85)
+face([(L, 0, 1), (R_, 0, 1), (R_, TOP, 1), (L, TOP, 1)], "url(#inside)")
+face([(L + 6, 0, 1), (R_, 0, 1), (R_ + 16, 0, 33), (L + 22, 0, 33)], "url(#spill)", False)
+turn, wide = math.radians(52), R_ - L
+ex, ez = L + wide * math.cos(turn), 1 + wide * math.sin(turn)
 
 
-def light(kind, name, energy, color, loc, size=.1, aim=None):
-    d = bpy.data.lights.new(name, kind)
-    d.energy, d.color = energy, color
-    if kind == "SUN":
-        d.angle = size
-    elif kind == "AREA":
-        d.size = size
-    else:
-        d.shadow_soft_size = size
-    o = bpy.data.objects.new(name, d)
-    o.location = loc
-    if aim:
-        o.rotation_euler = (Vector(aim) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
-    scene.collection.objects.link(o)
+def leaf(u, h, off=0):
+    """a point on the door: u from the hinge (0) to its free edge (1)"""
+    return L + (ex - L) * u - off * math.sin(turn), h, 1 + (ez - 1) * u + off * math.cos(turn)
 
 
-light("POINT", "lamp", 170, (1, .68, .36), lamp + Vector((0, -.02, -.17)), .07)
-light("SUN", "moon", .5, (.5, .66, 1), (6, -3, 7), .02, (0, 0, 0))
-light("AREA", "post", 14, (1, .72, .45), (3.4, -2.6, 1.6), .5, (2, 0, .9))      # so the post shows
-light("AREA", "rim", 420, (.42, .58, 1), (-5, 5.5, 5), 3, (0, 1, 2))
+face([(L, 0, 1), (L - 9, 0, 6), (ex - 14, 0, ez + 3), (ex, 0, ez)], "#2c1c10", False, .35)
+face([leaf(0, 1.5), leaf(1, 1.5), leaf(1, TOP - 1), leaf(0, TOP - 1)], "url(#door)")
+for u in (.25, .5, .75):
+    line([leaf(u, 2.5), leaf(u, TOP - 2)], "#4d2c15", 1.1, o=.85)
+for h in (15, 57):
+    face([leaf(.04, h - 4, 1), leaf(.96, h - 4, 1), leaf(.96, h + 4, 1), leaf(.04, h + 4, 1)], "#b57a4a")
+    line([leaf(.04, h + 4, 1), leaf(.96, h + 4, 1)], "#f0c79a", 1, o=.8)
+face([leaf(.06, 19, 1), leaf(.3, 19, 1), leaf(.94, 53, 1), leaf(.7, 53, 1)], "#a86e40")
+face([leaf(1, 1.5), (ex + 2.2, 1.5, ez - 1.5), (ex + 2.2, TOP - 1, ez - 1.5), leaf(1, TOP - 1)], "#ffd987")      # its edge, lit from inside
+dot(leaf(.86, 35, 2), 2.3, "#4a3725")
+dot(leaf(.85, 35.6, 2), 1.1, "#f7e3ae")
 
-# night sky: a little lighter toward the ground
-world = bpy.data.worlds.new("w")
-scene.world = world
-world.use_nodes = True
-wn, wl = world.node_tree.nodes, world.node_tree.links
-wc, ws = wn.new("ShaderNodeTexCoord"), wn.new("ShaderNodeSeparateXYZ")
-wr = ramp(wn, (.0, (.05, .075, .13)), (.18, (.022, .036, .075)), (.6, (.006, .01, .025)))
-wl.new(wc.outputs["Generated"], ws.inputs[0])
-wl.new(ws.outputs["Z"], wr.inputs[0])
-wl.new(wr.outputs[0], wn["Background"].inputs[0])
+# roof: rusty sheets, one newer one, and the boards along its front
+FRONT, EAVE = 14, W + 15
+for side, look in ((-1, "url(#roofl)"), (1, "url(#roofr)")):
+    def on(t, z, up=6):
+        return side * EAVE * t, PEAK + up - EAVE * t * PITCH, z
+    face([on(0, FRONT), on(1, FRONT), on(1, -DEPTH), on(0, -DEPTH)], look)
+    if side == 1:
+        face([on(.52, FRONT), on(1, FRONT), on(1, -DEPTH * .38), on(.52, -DEPTH * .38)], "url(#tin)")
+    for i in range(1, 9):
+        z = FRONT - (FRONT + DEPTH) * i / 9
+        line([on(.02, z), on(.985, z)], "#5f2a16", 1.3, o=.5)
+        line([on(.02, z - 2.4), on(.985, z - 2.4)], "#ffd9bd", .9, o=.4)
+    face([on(0, FRONT), on(1, FRONT), on(1, FRONT, -3.5), on(0, FRONT, -3.5)], "url(#barge)")
+    line([on(0, FRONT, 5.6), on(1, FRONT, 5.6)], "#ffe2c4", 1.6, o=.95)
+line([(0, PEAK + 6, FRONT), (0, PEAK + 6, -DEPTH)], "#f3c4a2", 2.6)
 
-cam = bpy.data.cameras.new("c")
-cam.lens = 61
-co = bpy.data.objects.new("c", cam)
-co.location = (2.5, -6.9, 1.45)
-co.rotation_euler = (Vector((.4, 0, 1.6)) - co.location).to_track_quat("-Z", "Y").to_euler()
-scene.collection.objects.link(co)
-scene.camera = co
+# the porch light hangs straight, whatever the wall does
+bx, by = see((0, 107, 12))
+out.append('<path d="M%.1f %.1fv7" stroke="#2f333e" stroke-width="3"/>' % (bx, by - 10))
+out.append('<circle cx="%.1f" cy="%.1f" r="26" fill="url(#glow)"/>' % (bx, by + 9))
+out.append('<circle cx="%.1f" cy="%.1f" r="6.8" fill="#fffbe3"/>' % (bx, by + 8.5))
+out.append('<path d="M%.1f %.1fc1-8 6-11 13-11s12 3 13 11z" fill="url(#shade)"/>' % (bx - 13, by + 7))
+out.append('<path d="M%.1f %.1fh26" stroke="#8b909c" stroke-width="1.6" stroke-linecap="round"/>' % (bx - 13, by + 7))
 
-scene.render.engine = "CYCLES"
-prefs = bpy.context.preferences.addons["cycles"].preferences
-for kind in ("OPTIX", "CUDA"):
-    try:
-        prefs.compute_device_type = kind
-        prefs.get_devices()
-        if any(d.type == kind for d in prefs.devices):
-            for d in prefs.devices:
-                d.use = True
-            scene.cycles.device = "GPU"
-            break
-    except TypeError:
-        pass
-scene.cycles.samples = SAMPLES
-scene.cycles.use_denoising = True
-scene.render.resolution_x = scene.render.resolution_y = SIZE
-scene.view_settings.view_transform = "AgX"
-scene.view_settings.look = "AgX - Medium High Contrast"
-scene.view_settings.exposure = .5
-scene.render.filepath = OUT
-bpy.ops.render.render(write_still=True)
+# shored up: a straight post on a block, with a beam under the low side of the roof
+low = PEAK + 2 - EAVE * PITCH
+px = EAVE + LEAN * low - 7
+block(px - 8, 0, 4, px + 8, 7, 20, "#cfd3da", "url(#tin)", False)
+face([(px - 5, 7, 14), (px + 5, 7, 14), (px + 5, low - 9, 14), (px - 5, low - 9, 14)], "url(#new)", False)
+face([(px + 2, 7, 14), (px + 5, 7, 14), (px + 5, low - 9, 14), (px + 2, low - 9, 14)], "#8d6c46", False, .45)
+line([(px - 4.6, 7.5, 14), (px - 4.6, low - 9, 14)], "#fff3da", 1, False, .8)
+face([(px - 11, low - 9, 15), (px + 9, low - 9, 15), (px + 9, low, 15), (px - 11, low, 15)], "url(#b2)", False)
+line([(px - 11, low, 15), (px + 9, low, 15)], "#fff3da", 1.1, False, .8)
+for s in (-6.5, 4.5):
+    dot((px + s, low - 4.5, 15), 1.2, "#4a3725", False)
+
+# one worn step
+block(-20, -13, 34, 30, -6, 44, "url(#deck)", "url(#deckfront)", False)
+face([(5, -6, 34), (30, -6, 34), (30, -6, 44), (9, -6, 44)], "#ffdf8a", False, .5)
+
+svg = '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">\n<defs>\n%s\n</defs>\n%s\n</svg>\n' % (
+    "\n".join(DEFS), "\n".join(out))
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "org.altbryson.Porchlight.svg"), "w", newline="\n") as f:
+    f.write(svg)
