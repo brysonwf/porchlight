@@ -1,22 +1,24 @@
-"""Draws Porchlight's icon: a crooked, dark old shack with a wide covered porch, windows boarded,
-the door ajar, two lit attic windows like eyes, and the porch light on.
+"""Draws Porchlight's icon: a dangerous old shack, rooms piled on rooms, every one crooked its own way; a wide covered porch,
+windows boarded or smashed, holes in the roof and floor, the door ajar and the porch light on.
 One 3D model seen by one camera, flat faces with soft shading - the look of Doorman's icon, from lower down.
   python3 tools/icon.py  ->  org.altbryson.Porchlight.svg
-Space: x to the right, h up, z towards you; the front wall is z = 0, the porch floor h = 0."""
+Space: x to the right, h up, z towards you; the ground floor's front wall is z = 0, the porch floor h = 0."""
 import math, os
 
-LEAN, TILT = .12, .0008                         # the house leans to the right and its right side has sunk
 CAM_H, CAM_Z = 225, 640
-W, WALL, PEAK, DEPTH = 62, 110, 182, 70          # half the width, wall and roof height, how far back it goes
-PITCH = (PEAK - WALL) / W
-SCALE, DX, DY = 1.2, 122, -32
+SCALE, DX, DY = 1.1, 126, 0
+FRAMES = {                                       # each room: where it stands (x, h, z) and how far it tips to the right (degrees)
+    "ground": (0, 0, 0, -1.5), "middle": (12, 96, 6, 5), "top": (-4, 146, -10, -8), "side": (77, 106, -4, -10), "chimney": (-55, 96, -16, -5)}
+room = "ground"
 out = []
 
 
-def see(p, lean=True):
+def see(p, tipped=True):
     x, h, z = p
-    if lean:
-        x, h = x + LEAN * h, h * (1 - TILT * x)
+    if tipped:
+        px, ph, pz, a = FRAMES[room]
+        c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+        x, h, z = px + x * c + h * s, ph + h * c - x * s, z + pz
     k = SCALE * 563 / (CAM_Z - z)
     return DX + x * k, DY + (CAM_H - h) * k
 
@@ -59,8 +61,52 @@ def plank(x0, h0, x1, h1, wide, color, z=2.5):
         dot((x + ux * s * 3, h + uh * s * 3, z), 1.05, "#120d0c")
 
 
-def roof_h(x):
-    return PEAK - abs(x) * PITCH
+def wall(w, high, peak, n, broken=(), seed=0):
+    """old upright boards, dark behind them; broken: board number -> (left, right) height where it snapped off"""
+    broken = dict(broken)
+
+    def top(x):
+        return high + (peak - high) * (1 - abs(x) / w)
+    face([(-w, 0, 0), (w, 0, 0), (w, high, 0), (0, peak, 0), (-w, high, 0)], DARK)
+    for i in range(n):
+        a, b = -w + 2 * w * i / n + .5, -w + 2 * w * (i + 1) / n - .5
+        low = (.6, 0, 1.6, .3, 1)[i % 5]
+        pts = [(a, low, 0), (b, low, 0), (b, top(b), 0)] + ([(0, peak, 0)] if a < 0 < b else []) + [(a, top(a), 0)]
+        if i in broken:
+            l, q = broken[i]
+            pts = pts[:2] + [(b, q, 0), (b - 2.6, q + 5, 0), ((a + b) / 2, min(l, q) - 3, 0), (a + 2, l + 3, 0), (a, l, 0)]
+        face(pts, "url(#b%d)" % ((i * 2 + i // 3 + seed) % 3))
+        m, far = a + (b - a) * (.3 + .4 * (i % 2)), min(top(a), top(b))
+        line([(m, far * (.1 + .05 * (i % 4)), 0), (m + .8, far * (.4 + .1 * (i % 3)), 0)], "#1d1817", .8, o=.6)
+    face([(-w, high, 0), (0, peak, 0), (w, high, 0), (w, high - 9, 0), (0, peak - 11, 0), (-w, high - 9, 0)], DARK, o=.5)
+
+
+def window(x0, h0, x1, h1, smashed=False):
+    face([(x0 - 3.5, h0 - 3.5, 1), (x1 + 3.5, h0 - 3.5, 1), (x1 + 3.5, h1 + 3.5, 1), (x0 - 3.5, h1 + 3.5, 1)], "url(#trim)")
+    line([(x0 - 3.5, h1 + 3.5, 1), (x1 + 3.5, h1 + 3.5, 1)], EDGE, 1, o=.6)
+    face([(x0, h0, 1), (x1, h0, 1), (x1, h1, 1), (x0, h1, 1)], DARK)
+    if smashed:                                  # a few teeth of glass left
+        w, t = x1 - x0, h1 - h0
+        for shard in (((0, 1), (.36, 1), (.14, .5), (0, .64)), ((1, 1), (1, .42), (.8, .76), (.66, 1)),
+                      ((0, 0), (0, .3), (.26, 0)), ((.6, 0), (.84, .27), (1, 0))):
+            face([(x0 + w * u, h0 + t * v, 1) for u, v in shard], "#7f8b99", o=.75)
+
+
+def roof(w, high, peak, depth, rust=None):
+    """a steep tin roof with the boards along its front; rust: (side, from, to) of a sheet that rusted through"""
+    pitch, eave = (peak - high) / w, w + 8
+    for side, look in ((-1, "url(#roofl)"), (1, "url(#roofr)")):
+        def on(t, z, up=6):
+            return side * eave * t, peak + up - eave * t * pitch, z
+        face([on(0, 8), on(1, 8), on(1, -depth), on(0, -depth)], look)
+        if rust and rust[0] == side:
+            face([on(rust[1], 8), on(rust[2], 8), on(rust[2], -depth), on(rust[1], -depth)], "url(#rust)")
+        for i in range(1, 6):
+            z = 8 - (8 + depth) * i / 6
+            line([on(.02, z), on(.985, z)], "#140e12", 1.1, o=.7)
+        face([on(0, 8), on(1, 8), on(1, 8, -2.5), on(0, 8, -2.5)], "url(#barge)")
+        line([on(0, 8, 5.6), on(1, 8, 5.6)], EDGE, 1.2, o=.8)
+    line([(0, peak + 6, 8), (0, peak + 6, -depth)], "#8f7d82", 2)
 
 
 def gradient(name, *stops, kind="linear", at='x1="0" y1="0" x2="0" y2="1"'):
@@ -74,55 +120,42 @@ DEFS = [
     gradient("door", (0, "#5c2a22"), (1, "#331512")), gradient("deck", (0, "#4a403a"), (1, "#74655a")), gradient("deckfront", (0, "#4d423b"), (1, "#2a2321")),
     gradient("roofl", (0, "#54444a"), (1, "#33282e")), gradient("roofr", (0, "#3f3339"), (1, "#241c21")), gradient("rust", (0, "#8a4a30"), (1, "#5c2e1e")),
     gradient("porch", (0, "#3c3137"), (1, "#66545a")), gradient("barge", (0, "#5b5049"), (1, "#352d2a")), gradient("post", (0, "#6b5d52"), (1, "#40362f")),
-    gradient("lamp", (0, "#4d5262"), (1, "#1d2028")), gradient("inside", (0, "#ffe08a"), (.6, "#ffae35"), (1, "#e06a18")),
-    gradient("eye", (0, "#ffd257"), (1, "#f0641a")), gradient("ground", (0, "#000", .5), (1, "#000", 0), kind="radial"),
+    gradient("brick", (0, "#6e4238"), (1, "#3f2520")), gradient("lamp", (0, "#4d5262"), (1, "#1d2028")),
+    gradient("inside", (0, "#ffe08a"), (.6, "#ffae35"), (1, "#e06a18")),
+    gradient("ground", (0, "#000", .5), (1, "#000", 0), kind="radial"),
     gradient("glow", (0, "#fff2b8", .95), (.35, "#ffc648", .5), (1, "#ff9a2e", 0), kind="radial"),
     gradient("wash", (0, "#ffc35a", .6), (.5, "#e88a2c", .25), (1, "#e88a2c", 0), kind="radial"),
     gradient("spill", (0, "#ffe39a", .95), (1, "#ffb53a", .1))]
 DARK, EDGE = "#0b0809", "#c9b594"
-FRONT = 58                                       # how far the porch comes out
+FRONT = 56                                       # how far the porch comes out
 
 # the ground's shadow and the porch floor
 gx, gy = see((0, -12, FRONT), False)
 out.append('<ellipse cx="%.1f" cy="%.1f" rx="122" ry="11" fill="url(#ground)"/>' % (gx, gy + 3))
-block(-91, -12, -4, 95, 0, FRONT, "url(#deck)", "url(#deckfront)", False)
-for x in range(-78, 95, 13):
+block(-101, -12, -4, 104, 0, FRONT, "url(#deck)", "url(#deckfront)", False)
+for x in range(-88, 104, 13):
     line([(x, 0, 1), (x, 0, FRONT - 1)], "#241c1a", 1, False, .8)
     line([(x, -1, FRONT), (x, -11, FRONT)], "#171110", 1, False, .8)
 
-# front wall: old upright boards
-face([(-W, 0, 0), (W, 0, 0), (W, WALL, 0), (0, PEAK, 0), (-W, WALL, 0)], DARK)
-n = 11
-for i in range(n):
-    a, b = -W + 2 * W * i / n + .5, -W + 2 * W * (i + 1) / n - .5
-    low = (.6, 0, 1.6, .3, 1)[i % 5]
-    pts = [(a, low, 0), (b, low, 0), (b, roof_h(b), 0)] + ([(0, PEAK, 0)] if a < 0 < b else []) + [(a, roof_h(a), 0)]
-    face(pts, "url(#b%d)" % ((i * 2 + i // 3) % 3))
-    m = a + (b - a) * (.3 + .4 * (i % 2))
-    line([(m, 10 + 5 * (i % 4), 0), (m + .8, 30 + 8 * (i % 3), 0)], "#1d1817", .8, o=.6)
-    line([(m, 112 + 4 * (i % 3), 0), (m - .6, 126, 0)], "#1d1817", .8, o=.6)
-face([(-W, WALL, 0), (0, PEAK, 0), (W, WALL, 0), (W, WALL - 12, 0), (0, PEAK - 15, 0), (-W, WALL - 12, 0)], DARK, o=.5)
+for x, z0, z1 in ((-62, 20, 46), (56, 8, 37)):                                       # floor boards that fell through
+    gap = [(x - 6, 0, z0), (x + 1, 0, z0 - 5), (x + 7, 0, z0 + 3), (x + 7, 0, z1 - 4), (x + 1, 0, z1 + 3), (x - 6, 0, z1 - 2)]
+    face(gap, DARK, False)
+    line(gap[3:], EDGE, 1, False, .55)
 
-# two narrow attic windows, lit: the eyes
-for s in (-1, 1):
-    a, b = s * 7, s * 25
-    face([(a - s * 2.5, 117, 1), (b + s * 2.5, 121, 1), (b + s * 2.5, 142, 1), (a - s * 2.5, 129.5, 1)], "url(#trim)")
-    face([(a, 120, 1), (b, 123.500, 1), (b, 137.500, 1), (a, 127.500, 1)], "url(#eye)")
-    m = (a + b) / 2
-    line([(m, 121.500, 1), (m, 132.500, 1)], "#231a18", 1.6)
-    line([(a - s * 2.5, 129.5, 1), (b + s * 2.5, 142, 1)], EDGE, 1, o=.6)
+# the ground floor
+W = 84
+wall(W, 108, 109, 15)
 
 # ground floor windows, boarded up, and repairs near the floor
-for cx in (-42, 42):
-    face([(cx - 14, 30, 1), (cx + 14, 30, 1), (cx + 14, 64, 1), (cx - 14, 64, 1)], "url(#trim)")
-    face([(cx - 10.5, 33.5, 1), (cx + 10.5, 33.5, 1), (cx + 10.5, 60.5, 1), (cx - 10.5, 60.5, 1)], DARK)
-plank(-59, 57, -25, 53, 7.5, "url(#new)")
-plank(-59, 36, -26, 40, 7.5, "url(#b2)")
-plank(-58, 40, -26, 56, 7.5, "url(#new)", 4)
-plank(25, 53, 59, 57, 7.5, "url(#b2)")
-plank(25, 38, 59, 48, 7.5, "url(#new)", 4)
-plank(-61, 16, -25, 13, 8, "url(#b2)")
-plank(25, 12.5, 61, 16.5, 8, "url(#new)")
+for cx in (-54, 54):
+    window(cx - 14, 32, cx + 14, 62)
+plank(-77, 60, -32, 56, 8, "url(#new)")
+plank(-76, 35, -33, 39, 8, "url(#b2)")
+plank(-75, 39, -34, 59, 8, "url(#new)", 4)
+plank(32, 55, 77, 60, 8, "url(#b2)")
+plank(33, 49, 70, 29, 8, "url(#new)", 4)                                            # one end has let go
+plank(-81, 15, -36, 12, 8, "url(#b2)")
+plank(30, 11.5, 62, 14, 8, "url(#new)")
 
 # doorway: a warm room, the door swung into it, light across the porch
 L, R_, TOP = -17, 17, 68
@@ -154,31 +187,48 @@ dot(leaf(.85, 34, 2), 2, "#d9b36a")
 face([(L, TOP, 1), (R_, TOP, 1), (R_, TOP - 4, 1), (L, TOP - 4, 1)], DARK, o=.35)
 out.append("</g>")
 
-# the house's own roof: steep, dark sheets, one rusted through
-EAVE = W + 13
-for side, look in ((-1, "url(#roofl)"), (1, "url(#roofr)")):
-    def on(t, z, up=7):
-        return side * EAVE * t, PEAK + up - EAVE * t * PITCH, z
-    face([on(0, 9), on(1, 9), on(1, -DEPTH), on(0, -DEPTH)], look)
-    if side == -1:
-        face([on(.45, 9), on(.8, 9), on(.8, -DEPTH * .5), on(.45, -DEPTH * .5)], "url(#rust)")
-    for i in range(1, 8):
-        z = 9 - (9 + DEPTH) * i / 8
-        line([on(.02, z), on(.985, z)], "#140e12", 1.2, o=.7)
-        line([on(.02, z - 2.4), on(.985, z - 2.4)], "#a8949a", .7, o=.35)
-    face([on(0, 9), on(1, 9), on(1, 9, -3), on(0, 9, -3)], "url(#barge)")
-    line([on(0, 9, 6.6), on(1, 9, 6.6)], EDGE, 1.3, o=.8)
-line([(0, PEAK + 7, 9), (0, PEAK + 7, -DEPTH)], "#8f7d82", 2.2)
+# a chimney that has shifted, brick by brick
+room = "chimney"
+for i in range(10):
+    x, h = (0, .8, -.6, .5, 1.6, .4, 2, 1, 2.6, 1.8)[i], 4 + i * 7.6
+    face([(x - 9, h, 0), (x + 9, h, 0), (x + 9, h + 7.2, 0), (x - 9, h + 7.2, 0)], "url(#brick)")
+    for j in (-4.5, 1.5) if i % 2 else (-1.5, 4.5):
+        line([(x + j, h + 1, 0), (x + j, h + 6.4, 0)], "#1c100e", .9, o=.8)
+    line([(x - 8.6, h + 7.2, 0), (x + 8.6, h + 7.2, 0)], "#a87a6c", .7, o=.6)
+block(-10.5, 80, -9, 14.5, 85, 2, "url(#deck)", "url(#deckfront)")
+
+# a shed-roofed room stuck on at the right, tipping the other way
+room = "side"
+wall(25, 36, 37, 6, seed=1)
+window(-9, 14, 8, 27, True)
+face([(-32, 48, 8), (33, 31, 8), (33, 31, -34), (-32, 48, -34)], "url(#roofr)")
+face([(-32, 48, 8), (33, 31, 8), (33, 26, 8), (-32, 43, 8)], "url(#barge)")
+line([(-32, 48, 8), (33, 31, 8)], EDGE, 1.2, o=.8)
+
+# the top room
+room = "top"
+wall(29, 40, 62, 7, {5: (47, 41)}, 2)
+window(-9, 21, 8, 39)
+plank(-14, 35, 13, 25, 6, "url(#new)", 4)
+roof(29, 40, 62, 40, (1, .35, .7))
+
+# the middle room, sticking out over the porch
+room = "middle"
+wall(54, 36, 62, 11, {2: (28, 21), 3: (22, 30), 8: (37, 33)})
+window(-15, 17, 6, 37, True)
+plank(-19, 38, 3, 17, 6.5, "url(#new)", 4)                                          # hanging by one nail
+roof(54, 36, 62, 44, (-1, .5, .78))
+room = "ground"
 
 # under the porch roof: shadow above, the lamp's light on the wall and the floor
-face([(-W, 104, 2), (W, 104, 2), (W, 78, 2), (-W, 78, 2)], DARK, o=.5)
+face([(-W, 106, 2), (W, 106, 2), (W, 80, 2), (-W, 80, 2)], DARK, o=.5)
 wx, wy = see((2, 62, 2))
 out.append('<clipPath id="wall"><path d="%s"/></clipPath>' % d([(-W, 0, 0), (W, 0, 0), (W, 92, 0), (-W, 92, 0)]))
-out.append('<ellipse cx="%.1f" cy="%.1f" rx="72" ry="60" fill="url(#wash)" clip-path="url(#wall)"/>' % (wx, wy))
+out.append('<ellipse cx="%.1f" cy="%.1f" rx="84" ry="62" fill="url(#wash)" clip-path="url(#wall)"/>' % (wx, wy))
 
 # the porch roof: a wide lean-to on two posts, every line a little off
-A, B, C, D = (-73, 114, 2), (84, 107, 2), (102, 87, FRONT + 6), (-95, 96, FRONT + 6)          # back left, back right, front right, front left
-for foot, head in (((-84, 0), (-80, 94)), ((87, 0), (92, 87))):
+A, B, C, D = (-88, 116, 2), (101, 107, 2), (112, 86, FRONT + 6), (-105, 97, FRONT + 6)          # back left, back right, front right, front left
+for foot, head in (((-94, 0), (-89, 95)), ((96, 0), (102, 86))):
     (x0, h0), (x1, h1) = foot, head
     z = FRONT - 5
     face([(x0 - 4, h0, z), (x0 + 4, h0, z), (x1 + 4, h1, z), (x1 - 4, h1, z)], "url(#post)", False)
@@ -195,9 +245,22 @@ SAG, STEPS = 3.5, 12
 rim = [mid(D, C, i / STEPS, SAG) for i in range(STEPS + 1)]
 face([A, B] + rim[::-1], "url(#porch)", False)
 face([mid(A, B, .66), mid(A, B, .8), mid(D, C, .8, SAG), mid(D, C, .66, SAG)], "url(#rust)", False)
-for i in range(1, 22):
-    line([mid(A, B, i / 22), mid(D, C, i / 22, SAG)], "#140e12", 1.1, False, .7)
-    line([mid(A, B, i / 22 + .012), mid(D, C, i / 22 + .012, SAG)], "#b09ca2", .7, False, .35)
+for i in range(1, 24):
+    line([mid(A, B, i / 24), mid(D, C, i / 24, SAG)], "#140e12", 1.1, False, .7)
+    line([mid(A, B, i / 24 + .012), mid(D, C, i / 24 + .012, SAG)], "#b09ca2", .7, False, .35)
+
+
+def tin(u, v):
+    """a point on the porch roof: u from left to right, v from the wall to the front"""
+    return mid(mid(A, B, u), mid(D, C, u, SAG), v)
+
+
+hole = [tin(*q) for q in ((.17, .3), (.21, .16), (.27, .27), (.335, .2), (.35, .5), (.315, .6), (.325, .78), (.25, .7), (.2, .8), (.185, .55))]
+face(hole, DARK, False)                                                             # rusted through: two rafters show
+for u in (.225, .29):
+    line([tin(u, .3), tin(u, .68)], "#5b4a3f", 2.6, False)
+line(hole + hole[:1], "#a8583a", 1.3, False, .9)
+face([tin(.335, .2), tin(.39, .14), tin(.4, .42), tin(.35, .5)], "#8d7a80", False)   # and a sheet's corner bent up
 face(rim + [(x, h - 7, z) for x, h, z in rim[::-1]], "url(#barge)", False)
 line(rim, EDGE, 1.3, False, .85)
 line([(x, h - 7, z) for x, h, z in rim[1:-1]], "#ffb75e", 1, False, .55)           # lit from below
@@ -210,9 +273,12 @@ out.append('<circle cx="%.1f" cy="%.1f" r="8" fill="#fffbe3"/>' % (bx, by + 15))
 out.append('<path d="M%.1f %.1fc1-7 6-10.500 14-10.500s13 3.500 14 10.500z" fill="url(#lamp)"/>' % (bx - 14, by + 14))
 out.append('<path d="M%.1f %.1fh28" stroke="#9a9fab" stroke-width="1.600" stroke-linecap="round"/>' % (bx - 14, by + 14))
 
-# one worn step
-block(-20, -12, FRONT, 30, -6, FRONT + 10, "url(#deck)", "url(#deckfront)", False)
-face([(2, -6, FRONT), (30, -6, FRONT), (30, -6, FRONT + 10), (3, -6, FRONT + 10)], "#ffc65a", False, .4)
+# the step has split in two
+for (x0, h0, x1, h1), look in (((-22, -6, 3, -8.5), "url(#deck)"), ((7, -9, 32, -5.5), "url(#deck)")):
+    z0, z1 = FRONT, FRONT + 11
+    face([(x0, h0, z0), (x1, h1, z0), (x1 + (2 if x0 < 0 else 0), h1, z1), (x0 - (0 if x0 < 0 else 3), h0, z1)], look, False)
+    face([(x0 - (0 if x0 < 0 else 3), h0, z1), (x1 + (2 if x0 < 0 else 0), h1, z1), (x1, -13, z1), (x0, -13, z1)], "url(#deckfront)", False)
+    line([(x0, h0, z1), (x1, h1, z1)], EDGE, 1, False, .75)
 
 svg = '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">\n<defs>\n%s\n</defs>\n%s\n</svg>\n' % (
     "\n".join(DEFS), "\n".join(out))
