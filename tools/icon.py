@@ -107,7 +107,7 @@ for i in range(16):                              # floor boards
     board((-88 + i * 11.75, FLOOR - 3, 60), (-88 + i * 11.75, FLOOR - 3, 173), 11.3, 3, DECK, (0, 1, 0), bevel=.7)
 
 # --- the front wall ---
-DX0, DX1, TOP = -14, 36, 90                      # the doorway
+DX0, DX1, TOP = -5, 30, 70                      # the doorway: its frame shows below the roof
 h = FLOOR + 4
 while h < 106:                                   # clapboards, each lapping over the one below
     for a, b in ((-W, DX0 - 4), (DX1 + 4, W)) if h < TOP + 4 else ((-W, W),):
@@ -132,21 +132,21 @@ turn = math.radians(64)
 ux, uz = math.cos(turn), -math.sin(turn)
 nrm = (math.sin(turn), 0, math.cos(turn))
 for i in range(4):
-    u = 6 + i * 12
-    board((DX0 + ux * u, FLOOR + .5, WALL_Z + uz * u), (DX0 + ux * u, TOP, WALL_Z + uz * u), 11.6, 1.8, DOOR, nrm)
-for h in (38, 72):
-    board((DX0 + ux + nrm[0] * 1.8, h, WALL_Z + uz + nrm[2] * 1.8), (DX0 + ux * 46.5 + nrm[0] * 1.8, h, WALL_Z + uz * 46.5 + nrm[2] * 1.8), 7, 1.6, DOOR, nrm)
+    u = 4.3 + i * 8.4
+    board((DX0 + ux * u, FLOOR + .5, WALL_Z + uz * u), (DX0 + ux * u, TOP, WALL_Z + uz * u), 8.1, 1.8, DOOR, nrm)
+for h in (36, 60):
+    board((DX0 + ux + nrm[0] * 1.8, h, WALL_Z + uz + nrm[2] * 1.8), (DX0 + ux * 32.8 + nrm[0] * 1.8, h, WALL_Z + uz * 32.8 + nrm[2] * 1.8), 7, 1.6, DOOR, nrm)
 
 # windows with fitted shutters; someone is at home
 for cx in (-51, 61):
-    quad([(cx - 13, 45, WALL_Z + 2.3), (cx + 13, 45, WALL_Z + 2.3), (cx + 13, 80, WALL_Z + 2.3), (cx - 13, 80, WALL_Z + 2.3)],
-         lamplight("inside%d" % cx, at((cx, 60, WALL_Z + 2.3)), .26, (1, .3, .03), (.4, .04, .002), 1.1))
+    quad([(cx - 13, 45, WALL_Z + 2.3), (cx + 13, 45, WALL_Z + 2.3), (cx + 13, 72, WALL_Z + 2.3), (cx - 13, 72, WALL_Z + 2.3)],
+         lamplight("inside%d" % cx, at((cx, 58, WALL_Z + 2.3)), .26, (1, .3, .03), (.4, .04, .002), 1.1))
     for x in (cx - 14.5, cx + 14.5):
-        board((x, 41, WALL_Z + 2), (x, 84, WALL_Z + 2), 4.6, 4, BEAM)
-    board((cx - 17, 83, WALL_Z + 2), (cx + 17, 83, WALL_Z + 2), 5, 4.2, BEAM)
+        board((x, 41, WALL_Z + 2), (x, 74, WALL_Z + 2), 4.6, 4, BEAM)
+    board((cx - 17, 73, WALL_Z + 2), (cx + 17, 73, WALL_Z + 2), 5, 4.2, BEAM)
     board((cx - 18.5, 43, WALL_Z + 2), (cx + 18.5, 43, WALL_Z + 2), 4, 6.5, BEAM)                   # the sill
-    for i in range(5):                           # fitted slats, light between them
-        board((cx - 12.6, 48.6 + i * 7, WALL_Z + 3.6), (cx + 12.6, 48.6 + i * 7, WALL_Z + 3.6), 4.9, 1.4, WALL, bevel=.5)
+    for i in range(4):                           # fitted slats, light between them
+        board((cx - 12.6, 48.4 + i * 6.6, WALL_Z + 3.6), (cx + 12.6, 48.4 + i * 6.6, WALL_Z + 3.6), 4.9, 1.4, WALL, bevel=.5)
 
 # --- the porch's posts and front beam ---
 for s in (-1, 1):
