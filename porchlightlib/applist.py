@@ -42,7 +42,7 @@ class AppList(Gtk.Box):
     def _column(self, title, key, text, width):
         factory = Gtk.SignalListItemFactory()
         if text:
-            two = width < 200                   # a long name or date goes on a second line, a long address is cut
+            two = title in ("App", "Last", "First")   # a long name or date goes on a second line, a long address is cut
             factory.connect("setup", lambda _f, item: item.set_child(
                 Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, height_request=40, wrap=two, lines=2 if two else 1,
                           wrap_mode=Pango.WrapMode.WORD_CHAR, width_request=width - 12 if title == "App" else -1)))

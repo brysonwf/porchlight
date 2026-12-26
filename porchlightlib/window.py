@@ -1,4 +1,4 @@
-"""The Porchlight window: Out (apps and where they connect, in sortable columns, Allow/Deny per app) and In (what listens
+"""The Porchlight window: Out (apps and where they connect, newest first, Allow/Deny per app) and In (what listens
 on the phone). Reads the catalog the service writes; a switch writes the decision, the service pushes the rule."""
 import collections
 import gi
