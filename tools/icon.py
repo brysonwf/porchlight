@@ -67,11 +67,13 @@ def gradient(name, *stops, kind="linear", at='x1="0" y1="0" x2="0" y2="1"'):
 
 DEFS = [gradient("b0", (0, "#d9bf97"), (1, "#a98a61")), gradient("b1", (0, "#cbb089"), (1, "#987951")), gradient("b2", (0, "#e0c9a4"), (1, "#b19169")),
         gradient("new", (0, "#f0d9ae"), (1, "#d2ae78")), gradient("trim", (0, "#b8956a"), (1, "#8d6c46")),
-        gradient("door", (0, "#9a6238"), (1, "#6f4223")), gradient("deck", (0, "#a98a62"), (1, "#d3b88d")), gradient("deckfront", (0, "#9a7a50"), (1, "#6f5433")),
+        gradient("door", (0, "#9a6238"), (1, "#6f4223")), gradient("deck", (0, "#a98a62"), (1, "#d3b88d")),
+        gradient("deckfront", (0, "#9a7a50"), (1, "#6f5433")),
         gradient("roofl", (0, "#c9744a"), (1, "#9a4b2c")), gradient("roofr", (0, "#a9552f"), (1, "#7a381f")), gradient("tin", (0, "#b9bec8"), (1, "#868c98")),
         gradient("barge", (0, "#a5835a"), (1, "#7b5c3a")), gradient("shade", (0, "#4d5262"), (1, "#2a2d37")),
         gradient("inside", (0, "#ffe9a6"), (.6, "#ffc04d"), (1, "#f08a24")),
-        gradient("ground", (0, "#000", .42), (1, "#000", 0), kind="radial"), gradient("glow", (0, "#fff2b8", .95), (.35, "#ffd257", .55), (1, "#ffb52e", 0), kind="radial"),
+        gradient("ground", (0, "#000", .42), (1, "#000", 0), kind="radial"),
+        gradient("glow", (0, "#fff2b8", .95), (.35, "#ffd257", .55), (1, "#ffb52e", 0), kind="radial"),
         gradient("spill", (0, "#fff0b0", .95), (1, "#ffc24a", .15))]
 
 # the ground's shadow and the porch it stands on
