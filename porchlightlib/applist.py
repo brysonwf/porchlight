@@ -15,7 +15,7 @@ class Row(GObject.Object):
 
 # heading, sort key, text, width (the app's name takes what is left over)
 APP = ("App", lambda r: r["name"].casefold(), lambda r: r["name"], 110)
-COLUMNS = (("Added by", lambda r: r["origin"], lambda r: r["origin"], 78),
+COLUMNS = (("Came from", lambda r: r["origin"], lambda r: r["origin"], 112),
            ("First", lambda r: r["first"], lambda r: apps.when(r["first"]), 104),
            ("Allow", lambda r: r["allowed"], None, 60),
            ("Last", lambda r: r["last"], lambda r: apps.ago(r["last"]), 104),
