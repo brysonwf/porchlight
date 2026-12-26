@@ -3,12 +3,13 @@ open. Its outline is that of the other icons on the dock (the hard drive, Doorma
 seen by the hard drive's camera. Blender as a Python module (pip install bpy), the scans named in icon_materials.py in tex/:
   python icon.py OUT.png [SAMPLES] [SIZE]      then  sh tools/icon.sh OUT.png
 Space, in pixels of the 256 pixel icon: x to the right, h up, z towards you; the front edge is z = 170."""
-import math, random, sys
+import math, os, random, sys
 import bpy
 from mathutils import Vector
-from icon_materials import lit_glass, plain, scan
+from icon_materials import lamplight, lit_glass, plain, scan
 
 OUT, SAMPLES, SIZE = sys.argv[1], int((sys.argv[2:] or [96])[0]), int((sys.argv[3:] or [1024])[0])
+LOOK = os.environ.get("ICON_LOOK", "")             # who is at home: "figure" behind the boards, "eyes" in it too, or nobody
 random.seed(5)
 R = random.uniform
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -26,6 +27,7 @@ TIN = scan("tin", "rusty_metal_04", .8, (.62, .68, .8), .8, .12, .7, 1, .55, (.2
 RUST = scan("rust", "rust_coarse_01", .9, (.95, .62, .48), .7, .1, 1, 1, .1, (.5, 1))
 BRICK = scan("brick", "rust_coarse_01", 1.4, (.6, .4, .38), .55, .35, .9, 1.4)
 BLACK, GLASS = plain("black", (.002, .002, .003), 1), plain("glass", (.02, .03, .045), .06)
+EYES = plain("eyes", (1, .5, .2), .3, 0, .22)
 IRON = plain("iron", (.03, .034, .04), .4, .8)
 
 
@@ -130,7 +132,7 @@ while x < 93:                                    # floor boards; two have fallen
     x += w
 
 # --- the front wall ---
-DX0, DX1, TOP = -8, 36, 88                      # the doorway
+DX0, DX1, TOP = -14, 36, 90                      # the doorway
 x = -W
 while x < W - 1:
     w = min(R(9.5, 12.5), W - x)
@@ -143,10 +145,10 @@ for a, b in ((-W, DX0 - 2), (DX1 + 2, W)):
     quad([(a, FLOOR, WALL_Z - .6), (b, FLOOR, WALL_Z - .6), (b, 107, WALL_Z - .6), (a, 107, WALL_Z - .6)], BLACK)
 for s in (-1, 1):                                # side walls
     quad([(s * W, FLOOR, WALL_Z), (s * W, 100, WALL_Z), (s * W, 100, 50), (s * W, FLOOR, 50)], OLD)
-for a, b in (((-34, 104), (62, 104)), ((-34, 104), (-34, 137)), ((62, 137), (62, 104))):           # the room behind it
+for a, b in (((-34, 82), (62, 82)), ((-34, 82), (-34, 137)), ((62, 137), (62, 82))):           # the room behind it
     quad([(a[0], FLOOR, a[1]), (b[0], FLOOR, b[1]), (b[0], 104, b[1]), (a[0], 104, a[1])], NEWER, None)
-for i in range(8):
-    board((-28 + i * 12, FLOOR - 3, 100), (-28 + i * 12, FLOOR - 3, WALL_Z + 3), 11.4, 3, NEWER, (0, 1, 0), None)
+for i in range(8):                               # its floor runs across, or it would look like a shut door
+    board((-34, FLOOR - 3, 84 + i * 7.6), (62, FLOOR - 3, 84 + i * 7.6), 7, 3, NEWER, (0, 1, 0), None)
 for x in (DX0 - 3, DX1 + 3):
     board((x, FLOOR, WALL_Z + 1.5), (x, TOP + 2, WALL_Z + 1.5), 6.5, 3, DECK)
 board((DX0 - 8, TOP + 3, WALL_Z + 1.5), (DX1 + 8, TOP + 1.5, WALL_Z + 1.5), 7, 3.5, DECK)
@@ -154,19 +156,35 @@ board((DX0 - 8, TOP + 3, WALL_Z + 1.5), (DX1 + 8, TOP + 1.5, WALL_Z + 1.5), 7, 3
 board((DX0 - 4, FLOOR + 1, WALL_Z + 1), (DX1 + 4, FLOOR + 1, WALL_Z + 1), 9, 3.2, OLD, (0, 1, 0))         # the doorstep
 
 # the door, ajar: it opens inwards
-turn = math.radians(58)
+turn = math.radians(64)
 ux, uz = math.cos(turn), -math.sin(turn)
 nrm = (math.sin(turn), 0, math.cos(turn))
 for i in range(4):
-    u = 5.2 + i * 10.4
-    board((DX0 + ux * u, FLOOR + .5, WALL_Z + uz * u), (DX0 + ux * u, TOP, WALL_Z + uz * u), 10, 1.8, DOOR, nrm)
+    u = 6 + i * 12
+    board((DX0 + ux * u, FLOOR + .5, WALL_Z + uz * u), (DX0 + ux * u, TOP, WALL_Z + uz * u), 11.6, 1.8, DOOR, nrm)
 for h in (38, 72):
-    board((DX0 + ux + nrm[0] * 1.8, h, WALL_Z + uz + nrm[2] * 1.8), (DX0 + ux * 40 + nrm[0] * 1.8, h, WALL_Z + uz * 40 + nrm[2] * 1.8), 7, 1.6, DOOR, nrm)
+    board((DX0 + ux + nrm[0] * 1.8, h, WALL_Z + uz + nrm[2] * 1.8), (DX0 + ux * 46.5 + nrm[0] * 1.8, h, WALL_Z + uz * 46.5 + nrm[2] * 1.8), 7, 1.6, DOOR, nrm)
 
-# windows, smashed and boarded up
+# windows, smashed and boarded up; someone is at home
+def someone(cx, foot, size, z, eyes):
+    """body, shoulders and head, dark against the light, perhaps with a glint of eyes"""
+    before = random.getstate()                   # the rest of the house stays the same with or without them
+    head = [(4.1 * math.cos(math.radians(a)), 24 + 5.4 * math.sin(math.radians(a))) for a in range(0, 360, 20)]
+    for k, part in enumerate(([(-8, 0), (8, 0), (8, 13), (-8, 13)], [(-8, 13), (8, 13), (6.4, 16), (2.2, 18), (-2.2, 18), (-6.4, 16)],
+                              [(-2, 17), (2, 17), (2, 21), (-2, 21)], head)):
+        quad([(cx + x * size, foot + h * size, z + k * .05) for x, h in part], BLACK, None)
+    for x in (-1.5, 1.5) if eyes else ():
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=.0033 * size, location=at((cx + x * size, foot + 25.6 * size, z + .3)))
+        bpy.context.object.data.materials.append(EYES)
+    random.setstate(before)
+
+
 for cx, planks in ((-50, ((-69, 77, -31, 73, DECK), (-69, 48, -32, 52, DECK), (-67, 51, -33, 75, DECK))),
                    (60, ((44, 74, 78, 79, DECK), (45, 73, 75, 49, DECK)))):
-    quad([(cx - 14, 45, WALL_Z + 2.3), (cx + 14, 45, WALL_Z + 2.3), (cx + 14, 80, WALL_Z + 2.3), (cx - 14, 80, WALL_Z + 2.3)], BLACK)
+    quad([(cx - 14, 45, WALL_Z + 2.3), (cx + 14, 45, WALL_Z + 2.3), (cx + 14, 80, WALL_Z + 2.3), (cx - 14, 80, WALL_Z + 2.3)],
+         lamplight("inside%d" % cx, at((cx + 3, 58, WALL_Z + 2.3)), .26, (1, .3, .03), (.4, .04, .002), .85))
+    if LOOK in ("figure", "eyes") and cx < 0:
+        someone(-54.5, 36.5, 1.15, WALL_Z + 2.6, LOOK == "eyes")
     for x in (cx - 15.5, cx + 15.5):
         board((x, 42, WALL_Z + 2), (x, 83, WALL_Z + 2), 5, 2.5, DECK)
     for h in (43, 82):
@@ -280,33 +298,34 @@ for i in range(6):                               # shifted brick by brick
         v = [(a, b, c) for a in (lo, hi) for b in (h, h + 4.3) for c in (92, 108)]
         add("brick", v, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)], BRICK, bevel=.5)
 
-# --- the porch light: a lantern globe on a chain, hung from the front beam where everyone can see it ---
-lx, lh, lz = -19, EAVE_H - 29, 166
-bpy.ops.mesh.primitive_cylinder_add(radius=.007, depth=.2, location=at((lx, lh + 18, lz)))
+# --- the porch light: a small caged lantern, tucked up under the roof ---
+lx, lh, lz = -26, EAVE_H - 19, 160
+bpy.ops.mesh.primitive_cylinder_add(radius=.005, depth=.16, location=at((lx, lh + 13, lz)))
 bpy.context.object.data.materials.append(IRON)
-for r, top, low in ((7.5, 12, 9), (4.5, 15, 12), (5, -10, -12.5)):
+for r, top, low in ((4.2, 6.6, 4.8), (2.5, 8.2, 6.6), (2.6, -5.2, -6.4)):
     bpy.ops.mesh.primitive_cylinder_add(radius=r / 100, depth=(top - low) / 100, vertices=48, location=at((lx, lh + (top + low) / 2, lz)))
     bpy.context.object.data.materials.append(IRON)
-for spin in (.35, 1.4, 2.45):                    # its wire cage
-    bpy.ops.mesh.primitive_torus_add(major_radius=.109, minor_radius=.0045, major_segments=64, location=at((lx, lh, lz)), rotation=(math.pi / 2, 0, spin))
+for spin in (.35, 1.4, 2.45, None):              # its wire cage
+    bpy.ops.mesh.primitive_torus_add(major_radius=.055, minor_radius=.003, major_segments=48, location=at((lx, lh, lz)),
+                                     rotation=(0, 0, 0) if spin is None else (math.pi / 2, 0, spin))
     bpy.context.object.data.materials.append(IRON)
-bpy.ops.mesh.primitive_torus_add(major_radius=.109, minor_radius=.0045, major_segments=64, location=at((lx, lh, lz)))
-bpy.context.object.data.materials.append(IRON)
-bpy.ops.mesh.primitive_uv_sphere_add(radius=.1, segments=48, ring_count=24, location=at((lx, lh, lz)))
+bpy.ops.mesh.primitive_uv_sphere_add(radius=.049, segments=48, ring_count=24, location=at((lx, lh, lz)))
 bulb = bpy.context.object
-bulb.data.materials.append(lit_glass("bulb", (1, .62, .17), (1, .16, .008), 1.9))
+bulb.data.materials.append(lit_glass("bulb", (1, .62, .17), (1, .16, .008), 2.2))
 bulb.visible_shadow = False
 for f in bulb.data.polygons:
     f.use_smooth = True
 
 
-def light(kind, energy, color, p, size, aim=None):
+def light(kind, energy, color, p, size, aim=None, wide=80):
     d = bpy.data.lights.new("l", kind)
     d.energy, d.color = energy, color
     if kind == "AREA":
         d.size = size
     else:
         d.shadow_soft_size = size
+    if kind == "SPOT":
+        d.spot_size, d.spot_blend = math.radians(wide), .6
     o = bpy.data.objects.new("l", d)
     o.location = at(p)
     if aim:
@@ -314,9 +333,10 @@ def light(kind, energy, color, p, size, aim=None):
     scene.collection.objects.link(o)
 
 
-light("POINT", 9, (1, .52, .17), (lx, lh - 1, lz - 4), .1)
-light("POINT", 5.5, (1, .5, .15), (26, 78, 120), .06)                                 # the room: it falls out through the door
-light("AREA", 13, (1, .52, .17), (24, 72, 124), .25, (30, 20, 172))
+light("POINT", 1.6, (1, .52, .17), (lx, lh - 1, lz - 4), .06)
+light("SPOT", 40, (1, .48, .13), (lx, lh - 7, lz - 4), .05, (lx - 6, FLOOR, 150), 88)     # its pool on the boards
+light("POINT", 13, (1, .42, .1), (30, 72, 118), .06)                                   # the room: it falls out through the door
+light("SPOT", 185, (1, .42, .1), (14, 84, 90), .035, (12, FLOOR, 150), 84)
 light("AREA", 210, (.6, .74, 1), (-200, 480, 260), 1.2, (0, 70, 110))                 # the moon, high on the left
 light("AREA", 230, (.5, .68, 1), (120, 360, -260), 2.4, (0, 100, 90))                  # and its cold edge from behind
 light("AREA", 46, (.55, .68, 1), (330, 200, 420), 3, (0, 40, 140))
