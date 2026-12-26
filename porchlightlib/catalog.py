@@ -1,10 +1,13 @@
 """The connection catalog: every connection Porchlight saw, newest last, one JSON object per line in
-~/.local/share/porchlight/connections.jsonl, and the groups' decisions in decisions.json ("allow" until denied)."""
+~/.local/share/porchlight/connections.jsonl, and the groups' decisions in decisions.json ("allow" until denied).
+The firewall asks about an app only until a rule answers for it, so the log holds its first connections; the later
+ones arrive as the daemon's own reports and are only counted, in seen.json (group -> last time, count)."""
 import json, os, threading, time
 
 DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "porchlight")
 LOG = os.path.join(DIR, "connections.jsonl")
 DECISIONS = os.path.join(DIR, "decisions.json")
+SEEN = os.path.join(DIR, "seen.json")
 _lock = threading.Lock()
 
 
@@ -31,12 +34,32 @@ def load(limit=2000):
     return out
 
 
-def decisions():
+def _read(path):
     try:
-        with open(DECISIONS) as f:
+        with open(path) as f:
             return json.load(f)
     except (OSError, ValueError):
         return {}
+
+
+def _write(path, data):
+    os.makedirs(DIR, exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(data, f, indent=1)
+    os.replace(tmp, path)
+
+
+def decisions():
+    return _read(DECISIONS)
+
+
+def seen():
+    return _read(SEEN)
+
+
+def save_seen(data):
+    _write(SEEN, data)
 
 
 def decide(group, action, title=""):
@@ -46,9 +69,5 @@ def decide(group, action, title=""):
         new = group not in d
         d[group] = {"action": action, "title": title or d.get(group, {}).get("title", group),
                     "since": time.strftime("%Y-%m-%d %H:%M:%S")}
-        os.makedirs(DIR, exist_ok=True)
-        tmp = DECISIONS + ".tmp"
-        with open(tmp, "w") as f:
-            json.dump(d, f, indent=1)
-        os.replace(tmp, DECISIONS)
+        _write(DECISIONS, d)
     return new
