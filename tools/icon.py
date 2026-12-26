@@ -113,22 +113,25 @@ plank(24, 40, 58, 49, 7.5, "url(#new)", 4)
 plank(-60, 17, -24, 14.5, 8.5, "url(#new)")
 plank(24, 13.5, 61, 17, 8.5, "url(#new)")
 
-# doorway: a warm room behind it, the door swung out towards you, light across the porch
+# doorway: a warm room behind it, the door swung into it, light across the porch
 L, R_, TOP = -17, 17, 72
 face([(L - 5, 0, 1), (R_ + 5, 0, 1), (R_ + 5, TOP + 6, 1), (L - 5, TOP + 6, 1)], "url(#trim)")
 line([(L - 5, TOP + 6, 1), (R_ + 5, TOP + 6, 1)], "#fff0d2", 1.2, o=.85)
 face([(L, 0, 1), (R_, 0, 1), (R_, TOP, 1), (L, TOP, 1)], "url(#inside)")
 face([(L + 6, 0, 1), (R_, 0, 1), (R_ + 16, 0, 33), (L + 22, 0, 33)], "url(#spill)", False)
-turn, wide = math.radians(52), R_ - L
-ex, ez = L + wide * math.cos(turn), 1 + wide * math.sin(turn)
+turn, wide = math.radians(50), R_ - L
+ex, ez = L + wide * math.cos(turn), 1 - wide * math.sin(turn)
 
 
 def leaf(u, h, off=0):
     """a point on the door: u from the hinge (0) to its free edge (1)"""
-    return L + (ex - L) * u - off * math.sin(turn), h, 1 + (ez - 1) * u + off * math.cos(turn)
+    return L + (ex - L) * u + off * math.sin(turn), h, 1 + (ez - 1) * u + off * math.cos(turn)
 
 
-face([(L, 0, 1), (L - 9, 0, 6), (ex - 14, 0, ez + 3), (ex, 0, ez)], "#2c1c10", False, .35)
+hole = [(L, 0, 1), (R_, 0, 1), (R_, TOP, 1), (L, TOP, 1)]
+out.append('<clipPath id="hole"><path d="%s"/></clipPath><g clip-path="url(#hole)">' % d(hole))
+face([(L, 0, 1), (R_, 0, 1), (R_, 0, -34), (L, 0, -34)], "#c9813a")                                             # the floor inside
+face([(ex, 0, ez), (L, 0, 1), (L + 9, 0, 1), (ex + 7, 0, ez)], "#5a3014", o=.45)
 face([leaf(0, 1.5), leaf(1, 1.5), leaf(1, TOP - 1), leaf(0, TOP - 1)], "url(#door)")
 for u in (.25, .5, .75):
     line([leaf(u, 2.5), leaf(u, TOP - 2)], "#4d2c15", 1.1, o=.85)
@@ -136,9 +139,11 @@ for h in (15, 57):
     face([leaf(.04, h - 4, 1), leaf(.96, h - 4, 1), leaf(.96, h + 4, 1), leaf(.04, h + 4, 1)], "#b57a4a")
     line([leaf(.04, h + 4, 1), leaf(.96, h + 4, 1)], "#f0c79a", 1, o=.8)
 face([leaf(.06, 19, 1), leaf(.3, 19, 1), leaf(.94, 53, 1), leaf(.7, 53, 1)], "#a86e40")
-face([leaf(1, 1.5), (ex + 2.2, 1.5, ez - 1.5), (ex + 2.2, TOP - 1, ez - 1.5), leaf(1, TOP - 1)], "#ffd987")      # its edge, lit from inside
+line([leaf(1, 1.5), leaf(1, TOP - 1)], "#fff0b8", 1.8)                           # its edge against the light
 dot(leaf(.86, 35, 2), 2.3, "#4a3725")
 dot(leaf(.85, 35.6, 2), 1.1, "#f7e3ae")
+face([(L, TOP, 1), (R_, TOP, 1), (R_, TOP - 4, 1), (L, TOP - 4, 1)], "#2c1c10", o=.3)
+out.append("</g>")
 
 # roof: rusty sheets, one newer one, and the boards along its front
 FRONT, EAVE = 14, W + 15
