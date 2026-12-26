@@ -16,9 +16,9 @@ class Row(GObject.Object):
 # heading, sort key, text, width (the app's name takes what is left over)
 APP = ("App", lambda r: r["name"].casefold(), lambda r: r["name"], 110)
 COLUMNS = (("Added by", lambda r: r["origin"], lambda r: r["origin"], 78),
-           ("Last", lambda r: r["last"], lambda r: apps.when(r["last"]), 104),
-           ("Allow", lambda r: r["allowed"], None, 60),
            ("First", lambda r: r["first"], lambda r: apps.when(r["first"]), 104),
+           ("Allow", lambda r: r["allowed"], None, 60),
+           ("Last", lambda r: r["last"], lambda r: apps.when(r["last"]), 104),
            ("Times", lambda r: r["count"], lambda r: str(r["count"]), 72),
            ("Where to", lambda r: r["hosts"][0].casefold(), lambda r: ", ".join(r["hosts"][:3]), 260),
            ("Program", lambda r: r["path"].casefold(), lambda r: r["path"], 240))
@@ -35,7 +35,7 @@ class AppList(Gtk.Box):
         self.view.set_model(Gtk.NoSelection(model=Gtk.SortListModel(model=self.store, sorter=self.view.get_sorter())))
         for spec in (APP,) + COLUMNS:
             self._column(*spec)
-        self.view.sort_by_column(self.view.get_columns().get_item(2), Gtk.SortType.DESCENDING)   # newest first
+        self.view.sort_by_column(self.view.get_columns().get_item(2), Gtk.SortType.DESCENDING)   # newest app first
         self.append(Gtk.ScrolledWindow(child=self.view, vexpand=True))
         self.packages, self.asked, self.stamp = {}, set(), None
 
