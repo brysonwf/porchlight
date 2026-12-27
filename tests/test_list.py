@@ -75,6 +75,7 @@ app = Adw.Application(application_id="org.altbryson.PorchlightTest")
 app.connect("activate", start)
 app.run([])
 """
+WORD = "a-program-with-a-very-long-name-and-no-spaces-in-it-at-all-really"
 LONG = "Events and Tasks Reminders of the Extraordinarily Long Winded Calendar Company, Incorporated"
 
 
@@ -84,11 +85,12 @@ def sample(home):
         with open(os.path.join(home, path), "w", encoding="utf-8") as f:
             f.write(text)
     apps = [("app:Sample", "/opt/sample/sample"), ("app:" + LONG, "/usr/libexec/reminders"), ("app:Blocked App", "/opt/b/b"),
-            ("unknown:a-program-with-a-very-long-name-and-no-spaces-in-it-at-all-really", "/usr/lib/x/a-program-with-a-very-long-name-and-no-spaces-in-it-at-all-really"),
+            ("unknown:" + WORD, "/usr/lib/x/" + WORD),
             ("system", "/usr/bin/apt"), ("unknown:lpstat", "/usr/bin/lpstat"), ("unknown:frob", "/usr/bin/frob"), ("unknown:ping", "/usr/bin/ping")]
     stamps = [time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() - 86400 * 2 * (len(apps) - i) + 3600)) for i in range(len(apps))]
-    log = [{"group": g, "title": "The system wants to connect" if g == "system" else g, "path": p, "host": "updates.%d.example.com" % i, "port": 443,
-            "time": stamps[i], "direction": "in" if i == 1 and way else "out"} for i, (g, p) in enumerate(apps) for way in ((0, 1) if i == 1 else (0,))]
+    log = [{"group": g, "title": "The system wants to connect" if g == "system" else g, "path": p, "host": "updates.%d.example.com" % i,
+            "port": 443, "time": stamps[i], "direction": "out"} for i, (g, p) in enumerate(apps)]
+    log.append(dict(log[1], direction="in"))
     put(".local/share/porchlight/connections.jsonl", "".join(json.dumps(e) + "\n" for e in log))
     put(".local/share/porchlight/decisions.json", json.dumps({"app:Blocked App": {"action": "deny"}}))
     put(".local/share/applications/sample.desktop", "[Desktop Entry]\nName=Sample\nIcon=sample-app\nExec=sample\n")
@@ -99,8 +101,8 @@ def sample(home):
 @unittest.skipUnless(shutil.which("xvfb-run"), "needs xvfb-run")
 class ListTest(unittest.TestCase):
     def test_it_fits(self):
-        for width, scheme in ((507, "FORCE_DARK"), (507, "FORCE_LIGHT"), (538, "FORCE_DARK"), (538, "FORCE_LIGHT"), (900, "FORCE_DARK"), (1200, "FORCE_LIGHT"),
-                              (1200, "FORCE_DARK")):
+        for width, scheme in ((507, "FORCE_DARK"), (507, "FORCE_LIGHT"), (538, "FORCE_DARK"), (538, "FORCE_LIGHT"), (900, "FORCE_DARK"),
+                              (1200, "FORCE_LIGHT"), (1200, "FORCE_DARK")):
             with self.subTest(width=width, scheme=scheme):
                 home = tempfile.mkdtemp()
                 sample(home)
