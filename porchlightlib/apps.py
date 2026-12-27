@@ -11,6 +11,10 @@ NAMES = {"tailscaled": "Tailscale", "sshd": "SSH server", "ssh": "SSH", "syncthi
 USER_DIRS = ("/home/", "/root/", "/opt/", "/usr/local/", "/var/lib/flatpak/", "/app/", "/snap/")
 APP_DIRS = ("/usr/share/applications", "/var/lib/flatpak/exports/share/applications", "/usr/local/share/applications",
             os.path.expanduser("~/.local/share/flatpak/exports/share/applications"), os.path.expanduser("~/.local/share/applications"))
+# and pictures for some of them, all from the icon theme
+TOOL_ICONS = {**dict.fromkeys(("curl", "wget", "git", "git-remote-http", "ping", "getent", "xprop", "ssh", "cargo"), "utilities-terminal"),
+              **dict.fromkeys(("ipp", "ipptool", "lpstat", "lpoptions", "cupsd"), "printer"),
+              "mmsdtng": "mail-message-new", "fwupdmgr": "software-update-available"}
 GROUP_ICONS = {"carrier": "network-cellular-symbolic", "system": "computer", "android": "phone"}
 OS_PRIORITIES = ("required", "important", "standard")
 DPKG_LOG = "/var/log/dpkg.log"
@@ -95,9 +99,9 @@ def icons(dirs=APP_DIRS):
     return out
 
 
-def icon_of(gid, name, known):
+def icon_of(gid, name, known, path=""):
     """The icon of the app that connected, or None. known: from icons()"""
-    icon = GROUP_ICONS.get(gid) or known.get(name)
+    icon = GROUP_ICONS.get(gid) or known.get(name) or TOOL_ICONS.get(os.path.basename(path)) or ("network-server" if gid.startswith("listen:") else None)
     return None if icon and icon.startswith("/") and not os.path.exists(icon) else icon
 
 

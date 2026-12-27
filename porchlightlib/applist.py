@@ -1,11 +1,12 @@
-"""The list: one line per app, in columns, with an arrow for each way it uses: up is out, down is in. Tap a column's heading to sort by it, again to turn
-the order around; on a narrow screen the later columns are a swipe to the left. Tap a line for the app's own page, where
-its switch is: nothing in the list itself changes anything."""
+"""The list of apps, with an arrow for each way an app uses: up is out, down is in. On a phone's width every app has two lines
+(rowlist.py) and a menu for the order. In a window wide enough for all of them it has columns: tap a heading to sort by it, again
+to turn the order around. Tap an app for its own page, where its switch is: nothing in the list itself changes anything."""
 import os, threading
 import gi
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gio, GLib, GObject, Gtk, Pango
-from . import apps, catalog, listening, who
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango
+from . import apps, catalog, listening, rowlist, who
 
 
 class Row(GObject.Object):
@@ -18,9 +19,12 @@ PLAIN = "application-x-executable-symbolic"       # for a program without an ico
 
 
 def picture(icon):
+    """Not a ThemedIcon with PLAIN as its second name: GTK would take PLAIN from the theme in use before the app's own icon from the
+    basic theme (hicolor), where nearly all apps put theirs."""
     if icon and icon.startswith("/"):
         return Gio.FileIcon.new(Gio.File.new_for_path(icon))
-    return Gio.ThemedIcon.new_from_names([icon, PLAIN] if icon else [PLAIN])
+    theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
+    return Gio.ThemedIcon.new(next((i for i in (icon, f"{icon}-symbolic") if icon and theme.has_icon(i)), PLAIN))
 
 
 def way(r):
@@ -36,12 +40,16 @@ def status(r):
 APP = ("App", lambda r: r["name"].casefold(), lambda r: r["name"], 134)
 COLUMNS = (("Way", lambda r: (r["in"], not r["out"]), lambda r: "\u2191" * r["out"] + "\u2193" * r["in"], 44),
            ("First", lambda r: r["first"], lambda r: apps.when(r["first"]), 102),
-           ("Status", lambda r: status(r), lambda r: status(r), 76),
+           ("Status", lambda r: ("Blocked", "Allowed", "Listening").index(status(r)), lambda r: status(r), 76),
            ("Came from", lambda r: r["origin"], lambda r: r["origin"], 112),
            ("Last", lambda r: r["last"], lambda r: apps.ago(r["last"]), 104),
            ("Times", lambda r: r["count"], lambda r: str(r["count"] or ""), 72),
            ("Where to", lambda r: "".join(r["hosts"][:1]).casefold(), lambda r: ", ".join(r["hosts"][:3]), 260),
            ("Program", lambda r: r["path"].casefold(), lambda r: r["path"], 240))
+WIDE = APP[3] + sum(c[3] for c in COLUMNS)        # from here on all columns fit
+# the menu on a phone: what it says, the column, which way
+ORDERS = (("Newest first", "First", Gtk.SortType.DESCENDING), ("Last used", "Last", Gtk.SortType.DESCENDING),
+          ("Name", "App", Gtk.SortType.ASCENDING), ("Blocked first", "Status", Gtk.SortType.ASCENDING))
 
 
 class AppList(Gtk.Box):
@@ -52,16 +60,38 @@ class AppList(Gtk.Box):
                                 "\u2191 connects out   \u2193 listens for others", xalign=0, wrap=True,
                           margin_top=12, margin_bottom=12, margin_start=12, margin_end=12, css_classes=["dim-label"])
         self.append(intro)
+        self.orders = Gtk.DropDown.new_from_strings([o[0] for o in ORDERS])
+        self.orders.update_property([Gtk.AccessibleProperty.LABEL], ["Order of the list"])
+        self.orders.connect("notify::selected", self._order)
+        bar = Gtk.Box(margin_start=12, margin_end=12, margin_bottom=8)
+        bar.append(self.orders)
         self.store = Gio.ListStore(item_type=Row)
         self.view = Gtk.ColumnView(show_row_separators=True, single_click_activate=True, css_classes=["data-table"])
-        self.view.set_model(Gtk.NoSelection(model=Gtk.SortListModel(model=self.store, sorter=self.view.get_sorter())))
+        apps_sorted = Gtk.SortListModel(model=self.store, sorter=self.view.get_sorter())        # one order for both
+        self.view.set_model(Gtk.NoSelection(model=apps_sorted))
         for spec in (APP,) + COLUMNS:
             self._column(*spec)
-        self.view.sort_by_column(self.view.get_columns().get_item(2), Gtk.SortType.DESCENDING)   # newest app first
+        self._order()
         self.view.connect("activate", lambda v, i: on_open(v.get_model().get_item(i).data))
-        self.append(Gtk.ScrolledWindow(child=self.view, vexpand=True))
+        narrow = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        narrow.append(bar)
+        self.scrollers = [rowlist.rows(apps_sorted, on_open, picture, status), Gtk.ScrolledWindow(child=self.view)]
+        narrow.append(self.scrollers[0])
+        self.shapes = Gtk.Stack(hhomogeneous=False)
+        self.shapes.add_named(narrow, "rows")
+        self.shapes.add_named(self.scrollers[1], "columns")
+        fits = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(f"min-width: {WIDE}px"))
+        fits.add_setter(self.shapes, "visible-child-name", "columns")
+        fits.connect("unapply", self._order)              # back to the order its menu shows
+        room = Adw.BreakpointBin(child=self.shapes, width_request=280, height_request=200, vexpand=True)
+        room.add_breakpoint(fits)
+        self.append(room)
         self.packages, self.asked, self.stamp, self.icons = {}, set(), None, {}
         self.groups = who.load_groups()
+
+    def _order(self, *_a):
+        _text, title, way_round = ORDERS[self.orders.get_selected()]
+        self.view.sort_by_column(next(c for c in self.view.get_columns() if c.get_title() == title), way_round)
 
     def _column(self, title, key, text, width):
         factory = Gtk.SignalListItemFactory()
@@ -126,8 +156,9 @@ class AppList(Gtk.Box):
         for gid, r in rows.items():
             pkg = self.packages.get(r["path"])
             r["name"] = apps.name_of(gid, r["title"], r["path"], pkg and pkg[2])
-            r["icon"] = apps.icon_of(gid, r["name"], self.icons)
+            r["icon"] = apps.icon_of(gid, r["name"], self.icons, r["path"])
             r["origin"] = "…" if r["path"] in self.asked - set(self.packages) else apps.origin_of(gid, r["path"], pkg)
+        tops = [a for s in self.scrollers if (a := s.get_vadjustment()).get_value() < 1]
         for i in reversed(range(self.store.get_n_items())):
             old = self.store.get_item(i).data
             new = rows.pop(old["gid"], None)
@@ -135,8 +166,9 @@ class AppList(Gtk.Box):
                 self.store.remove(i)
             elif new != old or new_minute:
                 self.store.splice(i, 1, [Row(new)])
-        for r in rows.values():
-            self.store.append(Row(r))
+        self.store.splice(self.store.get_n_items(), 0, [Row(r) for r in rows.values()])
+        for top in tops:                                  # GTK holds on to the line it had on top; at the top the newest belongs there
+            GLib.timeout_add(50, lambda top=top: top.set_value(0))
 
     def _ask(self, paths):
         found, icons = apps.packages(paths), apps.icons()
