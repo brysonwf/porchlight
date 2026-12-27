@@ -1,4 +1,4 @@
-"""The launch splash shared by Bryson's Linux phone apps: the app's name and "altbryson.com" over the window for
+"""The launch splash shared by altbryson.com's Linux phone apps: the app's name and "altbryson.com" over the window for
 about 1.2 s, then it fades out; a tap dismisses it at once (only at launch; never a permanent footer).
 Same file in each app.
 Use: window.set_content(splash.wrap(content, "App name"))."""
@@ -49,3 +49,11 @@ def wrap(content, name):
     box.add_controller(tap)
     GLib.timeout_add(SHOW_MS, fade)
     return overlay
+
+
+def title(name, icon):
+    """For a header bar: the app's icon beside its name. Too long a name is shortened, the icon stays. Same in Doorman and Porchlight."""
+    box = Gtk.Box(halign=Gtk.Align.CENTER)              # the title brings its own margin
+    box.append(Gtk.Image(icon_name=icon, pixel_size=24, accessible_role=Gtk.AccessibleRole.PRESENTATION))
+    box.append(Adw.WindowTitle(title=name))
+    return box

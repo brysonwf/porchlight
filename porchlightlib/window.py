@@ -9,11 +9,11 @@ from . import applist, apppage, phoneshape, splash
 
 class Window(Adw.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app, title="Porchlight", default_width=360, default_height=720)
+        super().__init__(application=app, title="Porchlight")
         phoneshape.shape(self)
         self.list = applist.AppList(self.open_app)
         view = Adw.ToolbarView(content=self.list)
-        view.add_top_bar(phoneshape.header())
+        view.add_top_bar(phoneshape.header(title_widget=splash.title("Porchlight", "org.altbryson.Porchlight")))
         self.nav = Adw.NavigationView()
         self.nav.add(Adw.NavigationPage(child=view, title="Porchlight", tag="list"))
         self.set_content(splash.wrap(self.nav, "Porchlight"))
