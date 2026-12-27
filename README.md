@@ -10,8 +10,8 @@ A phone firewall that stays out of the way, built on [OpenSnitch](https://github
   blocks it from connecting out: the list itself has nothing to touch by accident while scrolling.
 - The way **in** is only shown, not blocked: OpenSnitch judges what goes out. A listener of the system or another user shows its
   port when its program cannot be seen.
-- The window has no window buttons; Ctrl+W and Alt+F4 close it. On a monitor it opens as big as on one screen of a Surface Duo,
-  and can be resized.
+- The window has a close button on a monitor and none on the phone; Ctrl+W and Alt+F4 close it too.
+  On a monitor it opens as big as on one screen of a Surface Duo, and can be resized.
 
 Porchlight judges by **who is asking**, not by program and address: your carrier (named from the SIM), the system (updates, the
 clock, network checks), each installed app with its helper programs, and each unknown program by itself.

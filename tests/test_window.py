@@ -1,4 +1,4 @@
-"""The window opens at the size of one screen of a Surface Duo, and has no window buttons. Needs xvfb-run, GTK 4 and libadwaita."""
+"""The window opens at the size of one screen of a Surface Duo, with a close button on a monitor. Needs xvfb-run, GTK 4 and libadwaita."""
 import os
 import shutil
 import subprocess
@@ -14,7 +14,21 @@ from porchlightlib import phoneshape
 from porchlightlib.window import Window
 from gi.repository import Adw, GLib, Gtk
 
+class Panel:
+    get_connector = staticmethod(lambda: "DSI-1")
+
+def controls(widget):
+    # the window buttons to be seen in it
+    found = [widget] if isinstance(widget, Gtk.WindowControls) and widget.get_mapped() and not widget.get_empty() else []
+    child = widget.get_first_child()
+    while child:
+        found, child = found + controls(child), child.get_next_sibling()
+    return found
+
 def look(win):
+    if not controls(win) or not phoneshape.own_screen(Panel):
+        print("no close button on a monitor", flush=True)
+        os._exit(1)
     size = win.get_surface().get_width(), win.get_surface().get_height()
     good = size == (538, 709) == (phoneshape.WIDE, phoneshape.TALL) and win.get_resizable()
     print("all good" if good else "size: %s x %s" % size, flush=True)
