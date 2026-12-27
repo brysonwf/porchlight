@@ -6,8 +6,7 @@ Every new connection is allowed and catalogued; the first time an app connects y
 ("Firefox connected to example.com") with Deny. Open the app to see every app's connections and what listens
 on the phone, and tap an app to switch it off. Groups (carrier, system, Android) are judged as one.
 
-  porchlight            the window; started again while it is in front: closes it (the icon on the dock does that)
-  porchlight --show     the window, to the front and never away
+  porchlight            the window, to the front (also: porchlight --show)
   porchlight --service  the background part (systemd user service): OpenSnitch's UI socket + notifications
 """
 import os, sys
@@ -95,17 +94,12 @@ def window():
     import gi
     gi.require_version("Adw", "1")
     from gi.repository import Adw, Gio, GLib
-    from porchlightlib import phoneshape
     from porchlightlib.window import Window
     GLib.set_prgname("org.altbryson.Porchlight")  # the window class under X: docks find the icon by it
     app = Adw.Application(application_id="org.altbryson.Porchlight", flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
 
-    def start(_app, line):
-        win = app.get_active_window()
-        if win and "--show" not in line.get_arguments():
-            phoneshape.again(win)
-        else:
-            (win or Window(app)).present()
+    def start(_app, _line):
+        (app.get_active_window() or Window(app)).present()
         return 0
     app.connect("command-line", start)
     app.run(sys.argv)

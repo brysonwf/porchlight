@@ -31,13 +31,12 @@ printf '[Desktop Entry]\nType=Application\nName=OpenSnitch\nExec=opensnitch-ui\n
 install -d "$R/usr/lib/systemd/user"
 cat > "$R/usr/lib/systemd/user/porchlight.service" << 'EOT'
 [Unit]
+# not part of the desktop's session: the firewall asks it with or without one
 Description=Porchlight (OpenSnitch UI: allow, catalog, notify)
-PartOf=graphical-session.target
-After=graphical-session.target
 
 [Service]
 ExecStart=/usr/local/bin/porchlight --service
-Restart=on-failure
+Restart=always
 RestartSec=3
 
 [Install]
