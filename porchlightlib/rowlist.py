@@ -19,7 +19,8 @@ def text(*look):
     return Gtk.Label(xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, css_classes=list(look))
 
 
-def rows(model, on_open, picture, status):
+def rows(picture, status):
+    """The view; applist gives it the apps and listens for taps."""
     def setup(_factory, item):
         box = Gtk.Box(spacing=12, height_request=HEIGHT, margin_start=4, margin_end=4)
         box.append(Gtk.Image(pixel_size=36, accessible_role=Gtk.AccessibleRole.PRESENTATION))     # the name says it already
@@ -44,7 +45,6 @@ def rows(model, on_open, picture, status):
     factory = Gtk.SignalListItemFactory()
     factory.connect("setup", setup)
     factory.connect("bind", bind)
-    view = Gtk.ListView(model=Gtk.NoSelection(model=model), factory=factory, single_click_activate=True, show_separators=True)
+    view = Gtk.ListView(factory=factory, show_separators=True)
     view.update_property([Gtk.AccessibleProperty.LABEL], ["Apps"])
-    view.connect("activate", lambda v, i: on_open(v.get_model().get_item(i).data))
-    return Gtk.ScrolledWindow(child=view, hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+    return view
