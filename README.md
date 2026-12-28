@@ -1,12 +1,12 @@
 # Porchlight
 
-A phone firewall that stays out of the way, built on [OpenSnitch](https://github.com/evilsocket/opensnitch). Version 0.3.
+A phone firewall that stays out of the way, built on [OpenSnitch](https://github.com/evilsocket/opensnitch). Version 0.4.
 
 - Every new connection is **allowed** and written down; nothing waits for an answer.
 - The first time an app connects, a **notification** says so ("Firefox connected to example.com"), with a **Deny** button.
 - The **Porchlight app** is one list: every app's icon and name, whether it is allowed, whether it came with the phone or was
   installed later, when it last connected, and an arrow up when it connects out and down when it listens on the phone. A menu sets
-  the order. In a wide window the list has columns, with the first time, how often and where to; tap a heading to sort. Tap an app
+  the order. In a very wide window the list has columns, with the first time, how often and where to; tap a heading to sort. Tap an app
   for its own page, with all of that and the switch that blocks it from connecting out: the list itself has nothing to touch by
   accident while scrolling.
 - The way **in** is only shown, not blocked: OpenSnitch judges what goes out. A listener of the system or another user shows its
@@ -14,7 +14,8 @@ A phone firewall that stays out of the way, built on [OpenSnitch](https://github
 - An icon in the **tray**, where the desktop has one: gray, or green while a new app waits for your yes or no. A click opens Porchlight,
   another one closes it. Quit closes the window and takes the icon away; the firewall goes on.
 - The window has a close button on a monitor and none on the phone; Ctrl+W and Alt+F4 close it too.
-  On a monitor it opens as big as on one screen of a Surface Duo, and can be resized.
+- **One screen or two.** On a phone's screen one page at a time. On a monitor the window is both screens of a Surface Duo: the apps on
+  the left, the chosen app's page on the right, with larger text where a monitor's points are small. Made narrower it is one page again.
 
 Porchlight judges by **who is asking**, not by program and address: your carrier (named from the SIM), the system (updates, the
 clock, network checks), each installed app with its helper programs, and each unknown program by itself.

@@ -1,4 +1,4 @@
-"""The list fits: nothing cut off or pushed aside on a phone's width, columns in a wide window, the app's own icon, the menu for the
+"""The list fits: nothing cut off or pushed aside on a phone's width, columns in a very wide window, the app's own icon, the menu for the
 order, and a tap opens the app's page. With sample data. Needs xvfb-run, GTK 4 and libadwaita. Pictures go to $PICTURES, if set."""
 import json
 import os
@@ -17,7 +17,9 @@ sys.path.insert(0, root)
 from porchlightlib import applist
 from porchlightlib.window import Window
 from gi.repository import Adw, GLib, Graphene, Gtk
-wide, wrong = width >= applist.WIDE, []
+two = width >= 800                                        # the app's page beside the list, half the window each
+pane = width // 2 if two else width
+wide, wrong = pane >= applist.WIDE, []
 
 def check(ok, what):
     ok or wrong.append(what)
@@ -35,6 +37,8 @@ def look(win):
     li = win.list
     check(win.get_width() == width, "%d wide" % win.get_width())
     check(li.shapes.get_visible_child_name() == ("columns" if wide else "rows"), "shape")
+    check(win.split.get_collapsed() is not two, "one page or two")
+    check(abs(li.get_width() - pane) <= 1, "list %d wide" % li.get_width())
     for scroller in under(li, Gtk.ScrolledWindow):
         across = scroller.get_hadjustment()
         check(scroller.get_vadjustment().get_value() == 0, "not at the top")
@@ -43,7 +47,7 @@ def look(win):
         lines = under(li.shapes, Gtk.ListView)[0]
         for label in under(lines, Gtk.Label):
             ok, box = label.compute_bounds(win)
-            check(not label.get_layout().is_ellipsized() and box.get_x() + box.get_width() <= width, "cut: " + label.get_label())
+            check(not label.get_layout().is_ellipsized() and box.get_x() + box.get_width() <= pane, "cut: " + label.get_label())
         row = lines.get_first_child()
         check(row.get_height() >= 60, "row only %d high" % row.get_height())
     check(names(win)[0] == "ping", "newest first: %s" % names(win))
@@ -61,7 +65,7 @@ def look(win):
     GLib.timeout_add(600, done, win)
 
 def done(win):
-    check(win.nav.get_visible_page().get_title() == names(win)[0], "its page")
+    check(win.split.get_content().get_title() == names(win)[0] and win.split.get_show_content(), "its page")
     print("all good" if not wrong else wrong, flush=True)
     os._exit(0)
 
@@ -101,8 +105,8 @@ def sample(home):
 @unittest.skipUnless(shutil.which("xvfb-run"), "needs xvfb-run")
 class ListTest(unittest.TestCase):
     def test_it_fits(self):
-        for width, scheme in ((507, "FORCE_DARK"), (507, "FORCE_LIGHT"), (538, "FORCE_DARK"), (538, "FORCE_LIGHT"), (900, "FORCE_DARK"),
-                              (1200, "FORCE_LIGHT"), (1200, "FORCE_DARK")):
+        for width, scheme in ((507, "FORCE_DARK"), (507, "FORCE_LIGHT"), (538, "FORCE_DARK"), (538, "FORCE_LIGHT"), (1016, "FORCE_DARK"),
+                              (1016, "FORCE_LIGHT"), (2400, "FORCE_LIGHT"), (2400, "FORCE_DARK")):
             with self.subTest(width=width, scheme=scheme):
                 home = tempfile.mkdtemp()
                 sample(home)
