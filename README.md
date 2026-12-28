@@ -1,6 +1,6 @@
 # Porchlight
 
-A phone firewall that stays out of the way, built on [OpenSnitch](https://github.com/evilsocket/opensnitch). Version 0.2.
+A phone firewall that stays out of the way, built on [OpenSnitch](https://github.com/evilsocket/opensnitch). Version 0.3.
 
 - Every new connection is **allowed** and written down; nothing waits for an answer.
 - The first time an app connects, a **notification** says so ("Firefox connected to example.com"), with a **Deny** button.
@@ -11,6 +11,8 @@ A phone firewall that stays out of the way, built on [OpenSnitch](https://github
   accident while scrolling.
 - The way **in** is only shown, not blocked: OpenSnitch judges what goes out. A listener of the system or another user shows its
   port when its program cannot be seen.
+- An icon in the **tray**, where the desktop has one: gray, or green while a new app waits for your yes or no. A click opens Porchlight.
+  Quit closes the window and takes the icon away; the firewall goes on.
 - The window has a close button on a monitor and none on the phone; Ctrl+W and Alt+F4 close it too.
   On a monitor it opens as big as on one screen of a Surface Duo, and can be resized.
 
@@ -34,6 +36,8 @@ Then open Porchlight from the app list. OpenSnitch's own window leaves the menu 
 cannot run at the same time; its package stays, since Porchlight uses its protocol files.
 
 The kernel must be able to queue connections for a program (`nfqueue`). Debian's own kernel can; a phone's kernel may not.
+
+As a package instead: `sh tools/build-deb.sh`, then install the file it puts in `dist/`.
 
 ## Groups
 

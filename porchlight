@@ -13,7 +13,7 @@ import os, sys
 sys.path.insert(0, "/usr/lib/python3/dist-packages")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), ""))
 sys.path.insert(1, "/usr/share/porchlight")
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 SOCKET = os.environ.get("PORCHLIGHT_SOCKET", "unix:///tmp/osui.sock")
 
 
@@ -22,7 +22,7 @@ def service():
     import grpc
     from gi.repository import GLib
     from opensnitch.proto import ui_pb2_grpc
-    from porchlightlib import apps, notify, service as svc
+    from porchlightlib import apps, notify, service as svc, trayicon
     loop = GLib.MainLoop()
     holder = {}
 
@@ -30,7 +30,7 @@ def service():
         if key == "deny":
             holder["svc"].set_action(gid, "deny")
         elif key in ("details", "default"):
-            os.spawnlp(os.P_NOWAIT, "porchlight", "porchlight", "--show")
+            trayicon.open_window()
 
     notifier = notify.Notifier(on_action)
 
@@ -49,8 +49,10 @@ def service():
     server.start()
     print("porchlight %s listening on %s" % (VERSION, SOCKET), flush=True)
     watch_decisions(holder["svc"])
+    icon = trayicon.TrayIcon(notifier.bus)
     lost = watch_socket(path, loop)
     loop.run()
+    icon.tray.hide()
     if lost:
         server.stop(0)
         sys.exit("porchlight: another firewall window took %s over; starting again to take it back" % path)
@@ -98,10 +100,17 @@ def window():
     GLib.set_prgname("org.altbryson.Porchlight")  # the window class under X: docks find the icon by it
     app = Adw.Application(application_id="org.altbryson.Porchlight", flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
 
-    def start(_app, _line):
-        (app.get_active_window() or Window(app)).present()
+    def start(_app, line):
+        win = (app.get_windows() or [None])[0] or Window(app)
+        token = GLib.environ_getenv(line.get_environ(), "XDG_ACTIVATION_TOKEN")
+        if token:                                 # the desktop's yes to come to the front
+            win.set_startup_id(token)
+        win.present()
         return 0
     app.connect("command-line", start)
+    leave = Gio.SimpleAction.new("quit", None)    # the tray icon's Quit
+    leave.connect("activate", lambda *_: app.quit())
+    app.add_action(leave)
     app.run(sys.argv)
 
 

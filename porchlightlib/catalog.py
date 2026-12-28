@@ -8,6 +8,7 @@ DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.loc
 LOG = os.path.join(DIR, "connections.jsonl")
 DECISIONS = os.path.join(DIR, "decisions.json")
 SEEN = os.path.join(DIR, "seen.json")
+ASKED = os.path.join(DIR, "asked.json")
 _lock = threading.Lock()
 
 
@@ -60,6 +61,24 @@ def seen():
 
 def save_seen(data):
     _write(SEEN, data)
+
+
+def asked():
+    """New apps you have not looked at yet (group -> since when): they are allowed already, and wait for your yes or no."""
+    return _read(ASKED)
+
+
+def ask(group):
+    with _lock:
+        _write(ASKED, dict(asked(), **{group: time.strftime("%Y-%m-%d %H:%M:%S")}))
+
+
+def answered(group=None):
+    """This one is decided; without a name: you have the list in front of you."""
+    with _lock:
+        waiting = asked()
+        if waiting and (group is None or group in waiting):
+            _write(ASKED, {g: when for g, when in waiting.items() if group and g != group})
 
 
 def decide(group, action, title=""):

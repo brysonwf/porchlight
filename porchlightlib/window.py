@@ -4,7 +4,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib
-from . import applist, apppage, phoneshape, splash
+from . import applist, apppage, catalog, phoneshape, splash
 
 
 class Window(Adw.ApplicationWindow):
@@ -19,10 +19,17 @@ class Window(Adw.ApplicationWindow):
         self.set_content(splash.wrap(self.nav, "Porchlight"))
         self.refresh()
         GLib.timeout_add_seconds(5, self.refresh)
+        GLib.timeout_add_seconds(1, self.looked)
 
     def open_app(self, row):
         if self.nav.get_visible_page().get_tag() == "list":                     # not twice for a double tap
             self.nav.push(apppage.AppPage(row))
+
+    def looked(self):
+        """In front of you: nothing waits for a look any more, and the tray icon turns gray."""
+        if self.is_active():
+            catalog.answered()
+        return True
 
     def refresh(self):
         self.list.refresh()
