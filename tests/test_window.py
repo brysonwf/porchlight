@@ -61,6 +61,8 @@ def marked(win):
 def use(app):
     Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
     win = Window(app)
+    if kind == "squeezed":                                # as KWin does when the phone's own screen was used last
+        win.set_default_size(508, 714)
     win.present()
     wait(3000)
     split, two = win.split, kind != "phone"
@@ -125,7 +127,8 @@ class LayoutTest(unittest.TestCase):
 @unittest.skipUnless(shutil.which("xvfb-run"), "needs xvfb-run")
 class WindowTest(unittest.TestCase):
     def test_using_it(self):
-        for name, screen in (("monitor", "1280x1024x24"), ("fine", "3840x2160x24"), ("phone", "508x714x24")):
+        for name, screen in (("monitor", "1280x1024x24"), ("fine", "3840x2160x24"), ("phone", "508x714x24"),
+                             ("squeezed", "1280x1024x24")):
             with self.subTest(name):
                 home = tempfile.mkdtemp()
                 sample(home)
