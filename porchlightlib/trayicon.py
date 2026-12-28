@@ -2,6 +2,7 @@
 """Porchlight in the tray: gray, or green while a new app waits for your yes or no. It lives in the background part, so it is there
 with the window closed. Quit closes the window and takes the icon away; the firewall goes on, and opening Porchlight brings it back."""
 import shutil
+import subprocess
 from gi.repository import Gio, GLib
 from . import catalog
 from .tray import Tray
@@ -21,13 +22,14 @@ def window_action(bus, name, values=(), failed=None):
 
 
 def open_window(token=None):
-    """Through the user's service manager: it knows the desktop's screen, this program may have started before there was one."""
+    """Through the user's service manager: it knows the desktop's screen, this program may have started before there was one.
+    Not with Gio.Subprocess: it forks, and gRPC in this same program then waits for ever. subprocess uses vfork."""
     env = ["--setenv=XDG_ACTIVATION_TOKEN=" + token] if token else []
     through = ["systemd-run", "--user", "--collect", "--quiet", *env] if shutil.which("systemd-run") else []
     try:
-        Gio.Subprocess.new([*through, "porchlight"], Gio.SubprocessFlags.NONE)
-    except GLib.Error as e:
-        print("could not open the window:", e.message, flush=True)
+        subprocess.Popen([*through, "porchlight"], stdin=subprocess.DEVNULL)
+    except OSError as e:
+        print("could not open the window:", e, flush=True)
 
 
 class TrayIcon:
