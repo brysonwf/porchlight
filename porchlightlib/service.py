@@ -83,12 +83,14 @@ class Service(ui_pb2_grpc.UIServicer):
                         "protocol": conn.protocol, "direction": direction(conn), "action": action})
         if decided is None:
             catalog.decide(gid, "allow", title)
+            catalog.ask(gid)
             self.on_new(gid, title, conn.dst_host or conn.dst_ip, why)
         return rules.make(gid, match, conn.process_path, action)
 
     def set_action(self, gid, action):
         """Deny (or allow again) a group: remember it and push the rule to the daemon."""
         catalog.decide(gid, action)
+        catalog.answered(gid)
         with self.lock:
             match, path = self.known.get(gid) or who.remembered(gid, self.groups, catalog.load(limit=1000000))
         if match or path:

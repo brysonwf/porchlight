@@ -14,6 +14,9 @@ install -d "$R/usr/local/share/applications"
 for s in 512 256 128 64 48 32; do
     install -Dm644 "$D/icons/$s.png" "$R/usr/share/icons/hicolor/${s}x$s/apps/org.altbryson.Porchlight.png"
 done
+for s in tray tray-new; do
+    install -Dm644 "$D/icons/$s.svg" "$R/usr/share/icons/hicolor/scalable/apps/org.altbryson.Porchlight-$s.svg"
+done
 gtk-update-icon-cache -qtf "$R/usr/share/icons/hicolor" 2>/dev/null || true
 cat > "$R/usr/local/share/applications/org.altbryson.Porchlight.desktop" << 'EOT'
 [Desktop Entry]
@@ -43,6 +46,7 @@ RestartSec=3
 WantedBy=default.target
 EOT
 rm -f "$R/etc/xdg/autostart/porchlight.desktop"
+[ -z "$R" ] || exit 0          # into a package: its own script does the rest (tools/build-deb.sh)
 for h in /home/*; do
     [ -d "$h" ] || continue
     install -d "$h/.config/autostart"
