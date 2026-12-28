@@ -56,6 +56,26 @@ assert gone.unpack() == (False,), "Quit leaves the icon"
 w = Gio.bus_own_name_on_connection(desk, trayicon.APP, 0, None, None); wait(); assert len(came) == 3, "opening Porchlight brings no icon"
 print("all good")
 """
+CLICK = """
+import subprocess, sys, time
+sys.path.insert(0, sys.argv[1])
+from gi.repository import Gio, GLib
+from porchlightlib import trayicon
+started = []
+def open_window(token=None):
+    started.append(subprocess.Popen([sys.executable, sys.argv[1] + "/porchlight"]))
+trayicon.open_window = open_window
+bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+icon = trayicon.TrayIcon(bus)
+def click(seconds):
+    icon.click("")
+    loop = GLib.MainLoop(); GLib.timeout_add(seconds * 1000, loop.quit); loop.run()
+click(6); assert len(started) == 1 and started[0].poll() is None, "a click opens no window"
+click(3); assert len(started) == 1 and started[0].poll() == 0, "the second click does not close it"
+click(6); assert len(started) == 2 and started[1].poll() is None, "it does not open again"
+started[1].terminate()
+print("all good")
+"""
 
 
 @unittest.skipUnless(shutil.which("dbus-run-session"), "needs dbus-run-session")
@@ -63,6 +83,16 @@ class TrayTest(unittest.TestCase):
     def test_as_a_desktop_asks(self):
         env = dict(os.environ, XDG_DATA_HOME=tempfile.mkdtemp())
         done = subprocess.run(["dbus-run-session", "--", sys.executable, "-B", "-c", TRY, os.path.join(HERE, "..")],
+                              env=env, capture_output=True, text=True, timeout=60)
+        self.assertIn("all good", done.stdout, done.stdout + done.stderr)
+
+    @unittest.skipUnless(shutil.which("xvfb-run"), "needs xvfb-run")
+    def test_a_click_opens_and_closes_the_window(self):
+        """The real window: the click's action closes it when it is in front, and its program ends with it."""
+        env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS")}
+        env |= {"XDG_DATA_HOME": tempfile.mkdtemp(), "XDG_RUNTIME_DIR": tempfile.mkdtemp(), "GDK_BACKEND": "x11",
+                "ADW_DISABLE_PORTAL": "1", "GDK_DEBUG": "no-portals"}
+        done = subprocess.run(["xvfb-run", "-a", "dbus-run-session", "--", sys.executable, "-B", "-c", CLICK, os.path.join(HERE, "..")],
                               env=env, capture_output=True, text=True, timeout=60)
         self.assertIn("all good", done.stdout, done.stdout + done.stderr)
 
