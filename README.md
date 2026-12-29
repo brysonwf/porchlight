@@ -23,7 +23,7 @@ clock, network checks), each installed app with its helper programs, and each un
 OpenSnitch's daemon does the hard part: it sees each new connection, finds the program behind it, and enforces the rules.
 Porchlight takes the place of its window and speaks the daemon's own protocol.
 
-Used on the Surface Duo 2 with OpenDuo (Debian 13); nothing in it is made for one phone.
+Used on the Surface Duo 2 with KDE Plasma (Debian 13, on OpenDuo's drivers); nothing in it is made for one phone.
 
 ## Install
 
