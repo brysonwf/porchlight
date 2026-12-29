@@ -8,13 +8,20 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango
-from . import apps, catalog, listening, rowlist, who
+from . import apps, catalog, listening, rowlist, touch, who
 
 
 class Row(GObject.Object):
+    """One app. It stays the same object when something about it changes: a list whose lines are replaced jumps back to its top."""
+    __gsignals__ = {"changed": (GObject.SignalFlags.RUN_FIRST, None, ())}
+
     def __init__(self, data):
         super().__init__()
         self.data = data
+
+    def update(self, data):
+        self.data = data
+        self.emit("changed")
 
 
 PLAIN = "application-x-executable-symbolic"       # for a program without an icon of its own
@@ -64,7 +71,9 @@ class AppList(Gtk.Box):
                                 "\u2191 connects out   \u2193 listens for others", xalign=0, wrap=True,
                           margin_top=12, margin_bottom=12, margin_start=12, margin_end=12, css_classes=["dim-label"])
         self.append(intro)
+        self.touched = touch.Touched(self)
         self.orders = Gtk.DropDown.new_from_strings([o[0] for o in ORDERS])
+        self.orders.add_css_class("order")
         self.orders.update_property([Gtk.AccessibleProperty.LABEL], ["Order of the list"])
         self.orders.connect("notify::selected", self._order)
         bar = Gtk.Box(margin_start=12, margin_end=12, margin_bottom=8)
@@ -138,13 +147,13 @@ class AppList(Gtk.Box):
         factory = Gtk.SignalListItemFactory()
         if title == "App":
             factory.connect("setup", self._setup_app)
-            factory.connect("bind", self._bind_app)
+            rowlist.follow(factory, self._bind_app)
         else:
             two = title in ("Last", "First")          # a long date goes on a second line, a long address is cut
             factory.connect("setup", lambda _f, item: item.set_child(
                 Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, height_request=40, wrap=two, lines=2 if two else 1,
                           wrap_mode=Pango.WrapMode.WORD_CHAR)))
-            factory.connect("bind", lambda _f, item: self._bind_text(item, title, text))
+            rowlist.follow(factory, lambda _f, item: self._bind_text(item, title, text))
 
         def compare(a, b, _data):
             x, y = key(a.data), key(b.data)
@@ -183,6 +192,8 @@ class AppList(Gtk.Box):
 
     def refresh(self):
         """Reads the catalog again when it changed; only the lines that differ are touched, so the place in the list stays."""
+        if self.touched.later(self.refresh):               # a line redrawn under a finger loses the tap
+            return
         stamp = [os.stat(f).st_mtime_ns if os.path.exists(f) else 0 for f in (catalog.LOG, catalog.DECISIONS, catalog.SEEN)]
         listeners = listening.listening()
         stamp.append(listeners)
@@ -202,18 +213,21 @@ class AppList(Gtk.Box):
             r["icon"] = apps.icon_of(gid, r["name"], self.icons, r["path"])
             r["origin"] = "…" if r["path"] in self.asked - set(self.packages) else apps.origin_of(gid, r["path"], pkg)
         tops = [a for s in self.scrollers if (a := s.get_vadjustment()).get_value() < 1]
-        self.marking = True                               # a changed line is a new one: not a choice of yours
+        self.marking, moved = True, False                 # a line that comes or goes is not a choice of yours
         for i in reversed(range(self.store.get_n_items())):
             old = self.store.get_item(i).data
             new = rows.pop(old["gid"], None)
             if new is None:
                 self.store.remove(i)
             elif new != old or new_minute:
-                self.store.splice(i, 1, [Row(new)])
+                moved = moved or new != old
+                self.store.get_item(i).update(new)
+        if moved:
+            self.view.get_sorter().changed(Gtk.SorterChange.DIFFERENT)
         self.store.splice(self.store.get_n_items(), 0, [Row(r) for r in rows.values()])
         self.mark(self.chosen)
         for top in tops:                                  # GTK holds on to the line it had on top; at the top the newest belongs there
-            GLib.timeout_add(50, lambda top=top: top.set_value(0))
+            GLib.timeout_add(50, lambda top=top: self.touched.on or top.set_value(0))
 
     def _ask(self, paths):
         found, icons = apps.packages(paths), apps.icons()
