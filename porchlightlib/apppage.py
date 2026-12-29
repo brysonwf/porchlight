@@ -47,7 +47,8 @@ class AppPage(Adw.NavigationPage):
         view = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=box, hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True),
                                top_bar_style=Adw.ToolbarStyle.RAISED)
         name = Gtk.Label(label=row["name"], css_classes=["title"], wrap=True, wrap_mode=Pango.WrapMode.WORD, lines=2,
-                         natural_wrap_mode=Gtk.NaturalWrapMode.NONE, ellipsize=Pango.EllipsizeMode.END, justify=Gtk.Justification.CENTER)       # a long one takes two lines
+                         natural_wrap_mode=Gtk.NaturalWrapMode.NONE, ellipsize=Pango.EllipsizeMode.END,
+                         justify=Gtk.Justification.CENTER)       # a long one takes two lines
         view.add_top_bar(phoneshape.header(title_widget=name))
         view.add_top_bar(top)
         self.set_child(view)
