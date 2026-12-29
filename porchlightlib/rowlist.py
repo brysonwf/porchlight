@@ -19,6 +19,21 @@ def text(*look):
     return Gtk.Label(xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, css_classes=list(look))
 
 
+def follow(factory, bind):
+    """bind(factory, item) when a line comes into sight, and again whenever its app changes."""
+    on = {}
+
+    def come(_factory, item):
+        bind(factory, item)
+        on[item] = item.get_item(), item.get_item().connect("changed", lambda _row: bind(factory, item))
+
+    def go(_factory, item):
+        row, handler = on.pop(item)
+        row.disconnect(handler)
+    factory.connect("bind", come)
+    factory.connect("unbind", go)
+
+
 def rows(picture, status):
     """The view; applist gives it the apps and listens for taps."""
     def setup(_factory, item):
@@ -44,7 +59,7 @@ def rows(picture, status):
 
     factory = Gtk.SignalListItemFactory()
     factory.connect("setup", setup)
-    factory.connect("bind", bind)
+    follow(factory, bind)
     view = Gtk.ListView(factory=factory, show_separators=True)
     view.update_property([Gtk.AccessibleProperty.LABEL], ["Apps"])
     return view

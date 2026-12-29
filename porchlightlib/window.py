@@ -4,13 +4,14 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib
-from . import applist, apppage, catalog, layout, phoneshape, splash
+from . import applist, apppage, catalog, layout, phoneshape, splash, touch
 
 
 class Window(Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Porchlight")
         phoneshape.shape(self)
+        touch.prepare()
         self.list = applist.AppList(self.open_app, self.refresh)
         view = Adw.ToolbarView(content=self.list)
         view.add_top_bar(phoneshape.header(title_widget=splash.title("Porchlight", "org.altbryson.Porchlight")))
