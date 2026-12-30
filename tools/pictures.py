@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 """One picture of both layouts, with made-up apps: a monitor's window, and a phone's screen with the list and with an app's page.
-  python3 tools/pictures.py OUT.png        needs xvfb-run, dbus-run-session, ImageMagick, GTK 4 and libadwaita"""
+  python3 tools/pictures.py OUT.png        needs ImageMagick, the breeze icons and what the window needs"""
 import json, os, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -15,31 +15,24 @@ APPS = (("Weather", "#3584e4", "W", "/opt/weather/weather", 2, .1, 14, ("api.wea
         ("Notes", "#e5a50a", "N", "/opt/notes/notes", 260, 5, 61, ("sync.notes.example:443",)),
         ("Bus Times", "#1a5fb4", "T", "/opt/bus/bus", 300, 29, 40, ("transit.example:443",)))
 SHOW = """
-import subprocess, sys
+import os, sys
 root, kind, out = sys.argv[1:]
 sys.path.insert(0, root)
-from porchlightlib import layout, listening, phoneshape
+from PySide6.QtCore import QTimer
+from porchlightlib import listening, window
 listening.listening = lambda: []
-if kind != "monitor":
-    phoneshape.own_screen = layout.own_screen = lambda monitor: True
-from porchlightlib.window import Window
-from gi.repository import Adw, GLib
+app = window.program()
+win = window.Window()
+win.show()
 
 def shoot():
-    subprocess.run(["import", "-window", "root", out])
-    app.quit()
+    win.view.grabWindow().save(out)
+    os._exit(0)
 
-def start(app):
-    Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
-    win = Window(app)
-    win.fullscreen()
-    win.present()
-    if kind == "page":
-        GLib.timeout_add(2500, lambda: win.open_app(win.list.first()))
-    GLib.timeout_add(4000, shoot)
-app = Adw.Application(application_id="org.altbryson.PorchlightPicture")
-app.connect("activate", start)
-app.run([])
+if kind == "page":
+    QTimer.singleShot(2500, lambda: win.view.open(win.backend.first()))
+QTimer.singleShot(4000, shoot)
+app.exec()
 """
 
 
@@ -72,11 +65,14 @@ def sample(home):
 def main(out):
     with tempfile.TemporaryDirectory() as d:
         sample(d)
+        with open("/usr/share/color-schemes/BreezeDark.colors", encoding="utf-8") as scheme:
+            put(d + "/.config/kdeglobals", scheme.read() + "\n[Icons]\nTheme=breeze-dark\n")
         env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY", "XDG_DATA_HOME")}
-        env |= {"HOME": d, "XDG_RUNTIME_DIR": d, "ADW_DISABLE_PORTAL": "1", "GDK_DEBUG": "no-portals"}
-        for kind, size in (("monitor", "1016x714"), ("list", "508x714"), ("page", "508x714")):
-            subprocess.run(["xvfb-run", "-a", "-s", f"-screen 0 {size}x24", "dbus-run-session", "--", sys.executable, "-B", "-c", SHOW, HERE, kind,
-                            f"{d}/{kind}.png"], env=env, check=True, stderr=subprocess.DEVNULL, timeout=60)
+        env |= {"HOME": d, "XDG_RUNTIME_DIR": d, "QT_QUICK_BACKEND": "software", "QT_QPA_PLATFORMTHEME": "KDE"}
+        for kind, name in (("monitor", "DP-1"), ("list", "DSI-1"), ("page", "DSI-1")):
+            put(d + "/screens.json", json.dumps({"screens": [{"name": name, "x": 0, "y": 0, "width": 1920, "height": 1080}]}))
+            subprocess.run([sys.executable, "-B", "-c", SHOW, HERE, kind, f"{d}/{kind}.png"], check=True, stderr=subprocess.DEVNULL, timeout=60,
+                           env=env | {"QT_QPA_PLATFORM": f"offscreen:configfile={d}/screens.json"})
 
         def titled(text, *files):
             return ["(", "-background", "#77767b", "-fill", "white", "-font", "DejaVu-Sans-Bold", "-pointsize", "22", f"label:{text}",

@@ -17,7 +17,7 @@ def window_action(bus, name, values=(), failed=None):
             b.call_finish(result)
         except GLib.Error:
             failed and failed()
-    bus.call(APP, "/org/altbryson/Porchlight", "org.gtk.Actions", "Activate", GLib.Variant("(sava{sv})", (name, list(values), {})),
+    bus.call(APP, "/org/altbryson/Porchlight", "org.freedesktop.Application", "ActivateAction", GLib.Variant("(sava{sv})", (name, list(values), {})),
              None, Gio.DBusCallFlags.NO_AUTO_START, 3000, None, done)
 
 

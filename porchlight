@@ -13,7 +13,7 @@ import os, sys
 sys.path.insert(0, "/usr/lib/python3/dist-packages")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), ""))
 sys.path.insert(1, "/usr/share/porchlight")
-VERSION = "0.4.3"
+VERSION = "0.5.2"
 SOCKET = os.environ.get("PORCHLIGHT_SOCKET", "unix:///tmp/osui.sock")
 
 
@@ -93,40 +93,8 @@ def watch_decisions(svc):
 
 
 def window():
-    import gi
-    gi.require_version("Adw", "1")
-    from gi.repository import Adw, Gio, GLib
-    from porchlightlib.tray import Front
-    from porchlightlib.window import Window
-    GLib.set_prgname("org.altbryson.Porchlight")  # the window class under X: docks find the icon by it
-    app = Adw.Application(application_id="org.altbryson.Porchlight", flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
-
-    def show(token):
-        win = (app.get_windows() or [None])[0]
-        if not win:
-            win = Window(app)
-            app.front = Front(win)
-        if token:                                 # the desktop's yes to come to the front
-            win.set_startup_id(token)
-        win.present()
-
-    def start(_app, line):
-        show(GLib.environ_getenv(line.get_environ(), "XDG_ACTIVATION_TOKEN"))
-        return 0
-
-    def toggle(_action, token):                   # a click on the tray icon
-        if app.get_windows() and app.front.now():
-            app.get_windows()[0].close()
-        else:
-            show(token.unpack())
-    app.connect("command-line", start)
-    leave = Gio.SimpleAction.new("quit", None)    # the tray icon's Quit
-    leave.connect("activate", lambda *_: app.quit())
-    app.add_action(leave)
-    click = Gio.SimpleAction.new("toggle", GLib.VariantType.new("s"))
-    click.connect("activate", toggle)
-    app.add_action(click)
-    app.run(sys.argv)
+    from porchlightlib.window import run
+    sys.exit(run())
 
 
 if __name__ == "__main__":

@@ -4,12 +4,15 @@
 #   sh install.sh   -> /usr/local/bin/porchlight, /usr/share/porchlight/porchlightlib, the app entry, and the
 #                      background part as a systemd user service for every user (OpenDuo's shell starts nothing
 #                      from ~/.config/autostart); opensnitch-ui leaves the menu and the autostart.
-# Needs: opensnitch (daemon), python3-opensnitch-ui (its protocol), python3-grpcio, gir1.2-adw-1.
+# Needs: opensnitch (daemon), python3-opensnitch-ui (its protocol), python3-grpcio, python3-gi, and for the window PySide6 and Kirigami: the list is in
+# tools/build-deb.sh, "Depends".
 set -e
 D=$(cd "$(dirname "$0")" && pwd); R=${DESTDIR:-}
 install -Dm755 "$D/porchlight" "$R/usr/local/bin/porchlight"
-install -d "$R/usr/share/porchlight/porchlightlib"
+rm -rf "$R/usr/share/porchlight/porchlightlib"          # an older version had other files
+install -d "$R/usr/share/porchlight/porchlightlib/qml"
 install -m644 "$D"/porchlightlib/*.py "$R/usr/share/porchlight/porchlightlib/"
+install -m644 "$D"/porchlightlib/qml/*.qml "$R/usr/share/porchlight/porchlightlib/qml/"
 install -d "$R/usr/local/share/applications"
 for s in 512 256 128 64 48 32; do
     install -Dm644 "$D/icons/$s.png" "$R/usr/share/icons/hicolor/${s}x$s/apps/org.altbryson.Porchlight.png"

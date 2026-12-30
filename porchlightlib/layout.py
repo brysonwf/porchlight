@@ -1,104 +1,73 @@
-"""One screen or two. A phone's own screen shows one page at a time. A monitor shows both screens of a Surface Duo as one window: the
-apps on the left, the chosen app's page on the right (as in Doorman). libadwaita's split view does it by the window's width, so a window made
-narrow by hand, or moved to the phone, is the one-screen app again."""
-import gi
-gi.require_version("Gtk", "4.0")
-gi.require_version("Adw", "1")
-from gi.repository import Adw, GLib, Gtk
-from .phoneshape import own_screen
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""How big the window opens: one screen of a Surface Duo on the phone's own panel, both screens side by side on a monitor. One page or two is
+the QML's part and follows the window's width; the frame with its close button is KWin's: it draws one on a monitor and none on a panel."""
+import math
+from PySide6.QtCore import QObject, QTimer
+from PySide6.QtGui import QGuiApplication
 
 PANEL = 508, 714            # one screen of a Surface Duo 2, in points: 1344 x 1892 pixels at scale 2.65
-NARROW = 799                # up to here one page at a time (in sp: it grows with the text)
-DPI = 96 * 1024             # GTK's text size, unless the desktop says otherwise
 
 
-def wide(monitor):
+def own_screen(screen):
+    """The phone's own panel, not a monitor plugged into it."""
+    return screen.name().startswith(("DSI", "eDP"))
+
+
+def wide(screen):
     """Room for both screens?"""
-    room = monitor.get_geometry()
-    return not own_screen(monitor) and room.width >= 2 * PANEL[0] and room.height >= PANEL[1]
+    room = screen.geometry()
+    return not own_screen(screen) and room.width() >= 2 * PANEL[0] and room.height() >= PANEL[1]
 
 
-def text_scale(monitor):
-    """A monitor is read from a desk, twice as far away as a phone. One with fine points and no scale of its own gets larger text:
-    in quarters, up to half as much again."""
-    room, millimeters = monitor.get_geometry(), monitor.get_width_mm()
-    if own_screen(monitor) or not millimeters:
-        return 1
-    return min(1.5, max(1, round(room.width / millimeters / 3.8 * 4) / 4))          # 3.8 points per mm = 96 dpi
+def size(screen):
+    return (2 * PANEL[0], PANEL[1]) if screen and wide(screen) else PANEL
 
 
-def expected(display):
+def expected():
     """The monitor it will open on: a window cannot know, but one plugged into the phone is the main desktop."""
-    monitors = list(display.get_monitors())
-    return next((m for m in monitors if wide(m)), monitors[0] if monitors else None)
+    screens = QGuiApplication.screens()
+    return next((s for s in screens if wide(s)), screens[0] if screens else None)
 
 
-class Layout:
-    def __init__(self, window, split, changed):
-        """changed(): from one page to two, or back, or another text size."""
-        self.window, self.split, self.changed = window, split, changed
-        self.dpi, self.scale = Gtk.Settings.get_default().get_property("gtk-xft-dpi"), 1
-        self.dpi = self.dpi if self.dpi > 0 else DPI
-        window.set_size_request(340, 400)                     # breakpoints want to know the smallest
-        split.set_min_sidebar_width(300)
-        split.set_max_sidebar_width(10000)                    # always half: in a very wide window the list has room for its columns
-        split.set_sidebar_width_fraction(.5)
-        narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(f"max-width: {NARROW}sp"))
-        narrow.add_setter(split, "collapsed", True)
-        window.add_breakpoint(narrow)
-        split.connect("notify::collapsed", lambda *_: changed())
-        self.opening, self.tries, self.timer = False, 0, None
-        window.connect("realize", lambda *_: window.get_surface().connect("enter-monitor", self._look))
-        window.connect("map", self._look)
-        changed()
+def where(window, screens=None):
+    """The screen the window is really on. KWin can name a panel and the monitor in one breath when a window comes up, and Qt 6.8 then stays with
+    the first; the scale KWin gave the window is right. A screen tells its own scale only as a whole number, rounded up."""
+    said, scale = window.screen(), math.ceil(window.devicePixelRatio() - .01)
+    if not said or said.devicePixelRatio() == scale:
+        return said
+    return next((s for s in screens or QGuiApplication.screens() if s.devicePixelRatio() == scale), said)
 
-    def size(self, monitor):
-        width, height = PANEL
-        if monitor and wide(monitor):
-            room, scale = monitor.get_geometry(), text_scale(monitor)
-            width, height = min(int(2 * width * scale), room.width), min(int(height * scale), room.height)
-        return width, height
 
-    def as_new(self):
-        """Every opening as big as the first one: GTK keeps the last size."""
-        monitor = expected(self.window.get_display())
-        self._text(monitor)
-        self.window.unmaximize()
-        self.opening, self.tries = True, 0
-        self.window.set_default_size(*self.size(monitor))
+class Layout(QObject):
+    """Every opening as big as the first one; after that its size is the owner's."""
+    def __init__(self, window):
+        super().__init__(window)
+        self.window, self.opening, self.tries = window, True, 0
+        self.timer = QTimer(self, interval=300, singleShot=True)       # it can touch the wrong screen for a moment: wait until it has settled
+        self.timer.timeout.connect(self.settled)
+        window.resize(*size(expected()))
+        window.screenChanged.connect(lambda *_: self.timer.start())
+        window.visibleChanged.connect(lambda *_: self.timer.start())
 
-    def _text(self, monitor):
-        scale = text_scale(monitor) if monitor else 1
-        if scale != self.scale:
-            self.scale = scale
-            Gtk.Settings.get_default().set_property("gtk-xft-dpi", int(self.dpi * scale))
-            self.changed()
+    def settled(self):
+        window, screen = self.window, where(self.window)
+        if not window.isVisible() or not screen:
+            return
+        if own_screen(screen):                                         # one page; it can still move on to the monitor: not settled yet
+            if window.width() > PANEL[0]:
+                window.resize(*PANEL)
+            return
+        if self.opening and self.tries < 2 and wide(screen) and window.width() < size(screen)[0] - 20:
+            self.again(size(screen))
+            return
+        self.opening = False
 
-    def _look(self, *_):
-        """It opened, or came to another monitor. While it opens it can touch the wrong one for a moment: wait until it has settled."""
-        if self.timer:
-            GLib.source_remove(self.timer)
-        self.timer = GLib.timeout_add(300, self._settled)
-
-    def _settled(self):
-        self.timer = None
-        surface = self.window.get_mapped() and self.window.get_surface()
-        monitor = surface and self.window.get_display().get_monitor_at_surface(surface)
-        if not monitor:                                       # closed meanwhile
-            return False
-        self._text(monitor)
-        if own_screen(monitor) and self.window.get_width() > PANEL[0]:                      # no room for two
-            self.window.set_default_size(*PANEL)
-        elif self.opening and self.tries < 2 and wide(monitor) and self.window.get_width() < self.size(monitor)[0] - 20:
-            self._again(self.size(monitor))                   # 20: X11's frame takes 10
-            return False
-        self.opening = False                                  # from here on its size is the owner's
-        return False
-
-    def _again(self, size):
+    def again(self, big):
         """KWin tells a new window the limits of the screen used last. Was that the phone's own, and the window then came up on the
         monitor, it is as small as the phone. Its next opening is measured by the monitor, for that is the screen used last now."""
         self.tries += 1
-        self.window.set_visible(False)
-        self.window.set_default_size(*size)
-        self.window.present()
+        QGuiApplication.setQuitOnLastWindowClosed(False)               # it is only away for a moment
+        self.window.hide()
+        self.window.resize(*big)
+        self.window.show()
+        QTimer.singleShot(0, lambda: QGuiApplication.setQuitOnLastWindowClosed(True))
