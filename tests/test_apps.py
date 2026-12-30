@@ -84,10 +84,10 @@ class Rows(unittest.TestCase):
 
     def test_when(self):
         now = time.strptime("2026-01-01 00:10:00", "%Y-%m-%d %H:%M:%S")
-        self.assertEqual(apps.when("2026-01-01 00:05:00", now), "Today 00:05")
+        self.assertEqual(apps.when("2026-01-01 00:05:00", now, False), "Today 00:05")
         self.assertEqual(apps.when("2025-12-31 23:59:00", now), "Dec 31 2025")
         self.assertEqual(apps.when("2025-12-21 14:05:00", now), "Dec 21 2025")
-        self.assertEqual(apps.when("2026-01-01 09:05:00", time.strptime("2026-03-01", "%Y-%m-%d")), "Jan 1 09:05")
+        self.assertEqual(apps.when("2026-01-01 09:05:00", time.strptime("2026-03-01", "%Y-%m-%d"), False), "Jan 1 09:05")
 
     def test_ago(self):
         t = time.mktime(time.strptime("2026-12-21 14:05:00", "%Y-%m-%d %H:%M:%S"))

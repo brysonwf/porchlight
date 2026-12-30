@@ -1,7 +1,7 @@
 """The rows of the list of apps, from the catalog: a readable name, where the app came from, when it first
 and last connected, how often and where to. No GTK in here."""
 import datetime, glob, gzip, os, re, socket, subprocess, time
-from . import who
+from . import clock, who
 
 PHONE, LATER, UNKNOWN = "Phone", "Installed later", "Unknown"
 # programs without an app entry of their own, by the name people know them by
@@ -228,13 +228,14 @@ def ago(stamp, now=None):
             return "%d %s%s ago" % (n, unit, "" if n == 1 else "s")
 
 
-def when(stamp, now=None):
-    """"2026-12-21 14:05:09" -> "Today 14:05", "Dec 21 14:05", "Dec 21 2025": short enough for a phone's column."""
+def when(stamp, now=None, half=None):
+    """"2026-12-21 14:05:09" -> "Today 14:05", "Dec 21 14:05", "Dec 21 2025": short enough for a phone's column.
+    half: 12 hours ("2:05 PM"); None = as KDE's clock is set."""
     try:
         t = time.strptime(stamp, "%Y-%m-%d %H:%M:%S")
     except ValueError:
         return stamp
     now = now or time.localtime()
     if t[:3] == now[:3]:
-        return time.strftime("Today %H:%M", t)
-    return time.strftime("%b ", t) + str(t.tm_mday) + time.strftime(" %H:%M" if t.tm_year == now.tm_year else " %Y", t)
+        return "Today " + clock.text(t, half)
+    return time.strftime("%b ", t) + str(t.tm_mday) + " " + (clock.text(t, half) if t.tm_year == now.tm_year else str(t.tm_year))

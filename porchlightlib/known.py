@@ -1,6 +1,6 @@
 """What the window knows about the apps: the catalog's rows with a readable name, an icon and where they came from. No toolkit in here."""
 import os, threading, time
-from . import apps, catalog, listening, who
+from . import apps, catalog, clock, listening, who
 
 CAME = {apps.PHONE: "from the phone", apps.LATER: "installed later"}
 
@@ -56,7 +56,7 @@ class Known:
         """group -> row, or None when nothing changed since the last look."""
         stamp = [os.stat(f).st_mtime_ns if os.path.exists(f) else 0 for f in (catalog.LOG, catalog.DECISIONS, catalog.SEEN)]
         listeners = listening.listening()
-        stamp += [listeners, time.strftime("%F %H:%M"), len(self.packages)]          # the time: "23 min ago" moves on
+        stamp += [listeners, time.strftime("%F %H:%M"), clock.twelve(), len(self.packages)]          # the time: "23 min ago" moves on
         if stamp == self.stamp:
             return None
         self.stamp = stamp
