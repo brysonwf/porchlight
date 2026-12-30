@@ -12,7 +12,10 @@ Package: porchlight
 Version: $V
 Architecture: all
 Maintainer: Porchlight <porchlight@localhost>
-Depends: opensnitch, python3-opensnitch-ui, python3-grpcio, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1
+Depends: opensnitch, python3-opensnitch-ui, python3-grpcio, python3-gi,
+ python3-pyside6.qtwidgets, python3-pyside6.qtqml, python3-pyside6.qtquick, python3-pyside6.qtquickcontrols2, python3-pyside6.qtdbus,
+ qml6-module-org-kde-kirigami, qml6-module-org-kde-kirigamiaddons-formcard, qml6-module-org-kde-kirigamiaddons-tableview,
+ qml6-module-org-kde-desktop, qt6-svg-plugins, qt6-wayland
 Section: net
 Priority: optional
 Description: phone firewall that stays out of the way

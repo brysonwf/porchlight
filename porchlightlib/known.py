@@ -35,9 +35,14 @@ def listens(r):
 FACTS = (("Direction", way), ("Listening", listens), ("Came from", lambda r: r["origin"]), ("First connected", lambda r: apps.when(r["first"])),
          ("Last connected", lambda r: apps.ago(r["last"])), ("Times", lambda r: str(r["count"] or "")),
          ("Program", lambda r: r["path"] or "Unknown"), ("Where to", lambda r: "\n".join(r["hosts"][:30])))
-# the menu: what it says, by what, the largest first?
-ORDERS = (("Newest first", lambda r: r["first"], True), ("Last used", lambda r: r["last"], True),
-          ("Name", lambda r: r["name"].casefold(), False), ("Blocked first", lambda r: ("Blocked", "Allowed", "Listening").index(status(r)), False))
+# the columns of a wide window: what to sort by, and the text (the first one is the app itself)
+COLUMNS = ((lambda r: r["name"].casefold(), lambda r: r["name"]), (lambda r: (r["in"], not r["out"]), arrows),
+           (lambda r: r["first"], lambda r: apps.when(r["first"])), (lambda r: ("Blocked", "Allowed", "Listening").index(status(r)), status),
+           (lambda r: r["origin"], lambda r: r["origin"]), (lambda r: r["last"], lambda r: apps.ago(r["last"])),
+           (lambda r: r["count"], lambda r: str(r["count"] or "")),
+           (lambda r: "".join(r["hosts"][:1]).casefold(), lambda r: ", ".join(r["hosts"][:3])), (lambda r: r["path"].casefold(), lambda r: r["path"]))
+# the menu: what it says, the column, the largest first?
+ORDERS = (("Newest first", 2, True), ("Last used", 5, True), ("Name", 0, False), ("Blocked first", 3, False))
 
 
 class Known:

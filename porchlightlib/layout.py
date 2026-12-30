@@ -54,6 +54,8 @@ class Layout(QObject):
         """KWin tells a new window the limits of the screen used last. Was that the phone's own, and the window then came up on the
         monitor, it is as small as the phone. Its next opening is measured by the monitor, for that is the screen used last now."""
         self.tries += 1
+        QGuiApplication.setQuitOnLastWindowClosed(False)               # it is only away for a moment
         self.window.hide()
         self.window.resize(*big)
         self.window.show()
+        QTimer.singleShot(0, lambda: QGuiApplication.setQuitOnLastWindowClosed(True))

@@ -10,27 +10,65 @@ Kirigami.ScrollablePage {
     id: root
 
     required property var backend
+    readonly property bool columns: width >= 1180          // all of them fit
     property bool marks: false                             // the app's page is beside the list: mark whose it is
     signal chosen(string gid)
 
+    function fromTheTop() { list.positionViewAtBeginning() }
+
     title: "Porchlight"
-    actions: Kirigami.Action {
-        id: order
-        icon.name: "view-sort"
-        text: root.backend.orders[root.backend.order]
-        tooltip: "Order of the list"
+    component Order: Kirigami.Action {                     // one line of the menu
+        required property int at
+        text: root.backend.orders[at]
+        checkable: true
+        autoExclusive: true
+        checked: root.backend.order === at
+        onTriggered: root.backend.sort(at)
     }
-    Instantiator {
-        model: root.backend.orders
-        delegate: Kirigami.Action {
-            required property int index
-            required property string modelData
-            text: modelData
-            checkable: true
-            checked: root.backend.order === index
-            onTriggered: root.backend.sort(index)
+    readonly property list<Kirigami.Action> lines: [Order { at: 0 }, Order { at: 1 }, Order { at: 2 }, Order { at: 3 }]
+    actions: Kirigami.Action {
+        icon.name: "view-sort"
+        text: root.backend.orders[root.backend.order] ?? "Order"
+        tooltip: root.marks ? "Order of the list" : ""
+        visible: !root.columns
+        children: root.marks ? root.lines : []
+        onTriggered: if (!root.marks) menu.open()
+    }
+    Kirigami.Dialog {                                      // for a finger; the menu above is for a mouse
+        id: menu
+        title: "Order of the list"
+        showCloseButton: false
+        ColumnLayout {
+            spacing: 0
+            Repeater {
+                model: root.backend.orders
+                delegate: Controls.RadioDelegate {
+                    required property int index
+                    required property string modelData
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: Kirigami.Units.gridUnit * 16
+                    Layout.preferredHeight: Kirigami.Units.gridUnit * 2.5
+                    text: modelData
+                    checked: root.backend.order === index
+                    onClicked: {
+                        root.backend.sort(index)
+                        menu.close()
+                    }
+                }
+            }
         }
-        onObjectAdded: (_index, action) => order.children.push(action)
+    }
+
+    Loader {
+        parent: root.contentItem
+        anchors.fill: parent
+        z: 1
+        active: root.columns
+        sourceComponent: Columns {
+            backend: root.backend
+            marks: root.marks
+            onChosen: gid => root.chosen(gid)
+        }
     }
 
     ListView {

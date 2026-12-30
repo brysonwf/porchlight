@@ -23,14 +23,15 @@ clock, network checks), each installed app with its helper programs, and each un
 OpenSnitch's daemon does the hard part: it sees each new connection, finds the program behind it, and enforces the rules.
 Porchlight takes the place of its window and speaks the daemon's own protocol.
 
+The window is made with KDE's toolkit, Qt 6 and Kirigami.
 Used on the Surface Duo 2 with KDE Plasma (Debian 13, on OpenDuo's drivers); nothing in it is made for one phone.
 
 ## Install
 
 Debian 13 or newer:
 
-    sudo apt install opensnitch python3-opensnitch-ui python3-grpcio gir1.2-adw-1
-    sudo sh install.sh
+    sh tools/build-deb.sh
+    sudo apt install ./dist/porchlight_*_all.deb
     systemctl --user enable --now porchlight      # as yourself, not root
 
 Then open Porchlight from the app list. OpenSnitch's own window leaves the menu and no longer starts by itself, because the two
@@ -38,7 +39,7 @@ cannot run at the same time; its package stays, since Porchlight uses its protoc
 
 The kernel must be able to queue connections for a program (`nfqueue`). Debian's own kernel can; a phone's kernel may not.
 
-As a package instead: `sh tools/build-deb.sh`, then install the file it puts in `dist/`.
+Without a package: `sudo sh install.sh` puts the same files in the same places; what else is needed stands in `tools/build-deb.sh`.
 
 ## Groups
 

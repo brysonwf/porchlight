@@ -5,7 +5,9 @@ from PySide6.QtGui import QIcon
 from . import known
 
 PLAIN = "application-x-executable"                 # for a program without an icon of its own
-ROLES = {Qt.ItemDataRole.UserRole + 1 + i: name for i, name in enumerate(("gid", "name", "icon", "below", "arrows", "way", "blocked"))}
+CELLS = ("name", "arrows", "first", "status", "origin", "last", "times", "hosts", "path")      # known.COLUMNS
+NAMES = ("gid", "icon", "below", "way", "blocked", *CELLS)
+ROLES = {Qt.ItemDataRole.UserRole + 1 + i: name for i, name in enumerate(NAMES)}
 
 
 def picture(icon):
@@ -16,14 +18,14 @@ def picture(icon):
 
 
 def shown(r):
-    return {"gid": r["gid"], "name": r["name"], "icon": picture(r["icon"]), "below": known.below(r), "arrows": known.arrows(r),
-            "way": known.way(r), "blocked": known.status(r) == "Blocked"}
+    return {"gid": r["gid"], "icon": picture(r["icon"]), "below": known.below(r), "way": known.way(r), "blocked": known.status(r) == "Blocked",
+            **{cell: text(r) for cell, (_key, text) in zip(CELLS, known.COLUMNS)}}
 
 
 class RowModel(QAbstractListModel):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.lines, self.rows, self.order = [], {}, 0
+        self.lines, self.rows, self.column, self.down = [], {}, *known.ORDERS[0][1:]
 
     def roleNames(self):
         return {role: QByteArray(name.encode()) for role, name in ROLES.items()}
@@ -37,8 +39,8 @@ class RowModel(QAbstractListModel):
     def at(self, gid):
         return next((i for i, line in enumerate(self.lines) if line["gid"] == gid), -1)
 
-    def sort_by(self, order):
-        self.order = order
+    def sort_by(self, column, down):
+        self.column, self.down = column, down
         self._arrange()
 
     def take(self, rows):
@@ -62,8 +64,8 @@ class RowModel(QAbstractListModel):
         self._arrange()
 
     def _sorted(self):
-        _title, key, down = known.ORDERS[self.order]
-        return sorted(sorted(self.rows.values(), key=lambda r: r["name"].casefold()), key=key, reverse=down)
+        key = known.COLUMNS[self.column][0]
+        return sorted(sorted(self.rows.values(), key=lambda r: r["name"].casefold()), key=key, reverse=self.down)
 
     def _arrange(self):
         """Every line to its place, new ones too, one move at a time."""

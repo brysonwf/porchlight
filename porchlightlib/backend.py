@@ -62,13 +62,35 @@ class Backend(QObject):
 
     @Slot(int)
     def sort(self, order):
-        self.model.sort_by(order)
+        """The menu's choice."""
+        self.model.sort_by(*known.ORDERS[order][1:])
         self.ordered.emit()
+
+    @Slot(int)
+    def sortBy(self, column):                              # noqa: N802
+        """A heading was tapped, maybe again."""
+        self.model.sort_by(column, column == self.model.column and not self.model.down)
+        self.ordered.emit()
+
+    @Slot(int, result=str)
+    def gidAt(self, row):                                  # noqa: N802
+        return self.model.lines[row]["gid"]
+
+    @Slot(str, result=int)
+    def rowOf(self, gid):                                  # noqa: N802
+        return self.model.at(gid)
+
+    def _order(self):
+        """Which of the menu's it is, or -1."""
+        now = self.model.column, self.model.down
+        return next((i for i, o in enumerate(known.ORDERS) if o[1:] == now), -1)
 
     apps = Property(QObject, lambda self: self.model, constant=True)
     count = Property(int, lambda self: len(self.model.lines), notify=counted)
     orders = Property("QVariantList", lambda self: [o[0] for o in known.ORDERS], constant=True)
-    order = Property(int, lambda self: self.model.order, notify=ordered)
+    order = Property(int, _order, notify=ordered)
+    column = Property(int, lambda self: self.model.column, notify=ordered)
+    downwards = Property(bool, lambda self: self.model.down, notify=ordered)
     gid = Property(str, lambda self: self.app["gid"], notify=changed)
     name = Property(str, lambda self: self.app["name"], notify=changed)
     icon = Property(str, lambda self: picture(self.app["icon"]), notify=changed)

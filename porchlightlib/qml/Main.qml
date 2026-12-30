@@ -8,16 +8,15 @@ Kirigami.ApplicationWindow {
 
     required property var backend
     readonly property bool both: width >= 800
-    signal painted
+    readonly property bool pageOpen: pageStack.currentIndex > 0
 
     title: "Porchlight"
+    visible: false                                         // window.py shows it, once it has its size
     minimumWidth: 340
     minimumHeight: 400
-    onAfterRendering: painted()
 
     function open(gid) {
-        const alone = !both && pageStack.currentIndex > 0
-        if (alone)                                         // not twice for a double tap
+        if (!both && pageOpen)                             // not twice for a double tap
             return
         backend.choose(gid)
         page.fromTheTop()
@@ -25,6 +24,11 @@ Kirigami.ApplicationWindow {
             pageStack.push(page)
         else
             pageStack.currentIndex = 1
+    }
+
+    function toList() {
+        pageStack.currentIndex = 0
+        list.fromTheTop()
     }
 
     function arrange() {                                   // the page beside the list is never empty
@@ -47,9 +51,31 @@ Kirigami.ApplicationWindow {
     pageStack.globalToolBar.style: Kirigami.ApplicationHeaderStyle.ToolBar
     pageStack.globalToolBar.showNavigationButtons: both ? Kirigami.ApplicationHeaderStyle.NoNavigationButtons : Kirigami.ApplicationHeaderStyle.ShowBackButton
     pageStack.initialPage: ListPage {
+        id: list
         backend: root.backend
         marks: root.both
         onChosen: gid => root.open(gid)
+    }
+
+    // On a panel the tool bar is as high as a finger needs (7 mm on a Surface Duo); on a monitor it keeps KDE's own height
+    Binding {
+        when: !root.both
+        root.pageStack.globalToolBar.preferredHeight: Kirigami.Units.gridUnit * 2.5
+        root.pageStack.globalToolBar.toolbarActionHeightMode: Kirigami.ToolBarLayout.AlwaysFill
+    }
+    // and close beside the arrow back, which is drawn smaller than that, the bar goes back too
+    MouseArea {
+        objectName: "Navigate Back"
+        parent: root.pageStack
+        z: 100
+        visible: !root.both && root.pageOpen
+        width: height
+        height: root.pageStack.globalToolBar.preferredHeight
+        onPressed: mouse => {                              // the arrow itself is Kirigami's button
+            const arrow = Kirigami.Units.iconSizes.medium / 2
+            mouse.accepted = Math.max(Math.abs(mouse.x - width / 2), Math.abs(mouse.y - height / 2)) > arrow
+        }
+        onClicked: root.pageStack.goBack()
     }
 
     AppPage {

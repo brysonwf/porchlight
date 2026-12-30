@@ -1,5 +1,6 @@
 """The tray icon, asked the way a desktop asks: it registers, turns green and gray, a click opens, the menu quits, and it comes back
 with a new panel. Needs dbus-run-session and PyGObject."""
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -86,13 +87,13 @@ class TrayTest(unittest.TestCase):
                               env=env, capture_output=True, text=True, timeout=60)
         self.assertIn("all good", done.stdout, done.stdout + done.stderr)
 
-    @unittest.skipUnless(shutil.which("xvfb-run"), "needs xvfb-run")
+    @unittest.skipUnless(importlib.util.find_spec("PySide6"), "needs PySide6")
     def test_a_click_opens_and_closes_the_window(self):
         """The real window: the click's action closes it when it is in front, and its program ends with it."""
         env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS")}
-        env |= {"XDG_DATA_HOME": tempfile.mkdtemp(), "XDG_RUNTIME_DIR": tempfile.mkdtemp(), "GDK_BACKEND": "x11",
-                "ADW_DISABLE_PORTAL": "1", "GDK_DEBUG": "no-portals"}
-        done = subprocess.run(["xvfb-run", "-a", "dbus-run-session", "--", sys.executable, "-B", "-c", CLICK, os.path.join(HERE, "..")],
+        env |= {"XDG_DATA_HOME": tempfile.mkdtemp(), "XDG_RUNTIME_DIR": tempfile.mkdtemp(), "QT_QPA_PLATFORM": "offscreen",
+                "QT_QUICK_BACKEND": "software"}
+        done = subprocess.run(["dbus-run-session", "--", sys.executable, "-B", "-c", CLICK, os.path.join(HERE, "..")],
                               env=env, capture_output=True, text=True, timeout=60)
         self.assertIn("all good", done.stdout, done.stdout + done.stderr)
 

@@ -33,6 +33,7 @@ FormCard.FormCardPage {
                 text: checked ? "May connect out" : "Blocked from connecting out"
                 description: root.backend.name
                 checked: root.backend.allowed
+                down: tap.pressed
                 onToggled: root.backend.allow(checked)
                 Connections {                              // a tap breaks the binding above
                     target: root.backend
@@ -46,7 +47,20 @@ FormCard.FormCardPage {
                 description: root.backend.name
             }
         }
-        MouseArea { anchors.fill: parent; visible: !root.still }
+        // Qt's switch line turns over even when the finger swipes away from it (seen with Qt 6.8.2). Here only a tap counts
+        MouseArea {
+            id: tap
+            property point from
+            anchors.fill: parent
+            onPressed: mouse => from = Qt.point(mouse.x, mouse.y)
+            onClicked: mouse => {
+                const way = Math.hypot(mouse.x - from.x, mouse.y - from.y)
+                if (root.still && allow.visible && way < Application.styleHints.startDragDistance) {
+                    allow.toggle()
+                    allow.toggled()
+                }
+            }
+        }
     }
 
     FormCard.FormCard {

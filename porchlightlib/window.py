@@ -33,7 +33,8 @@ class Window(QObject):
         super().__init__()
         self.backend, self.left = backend.Backend(self), 0
         self.engine = QQmlApplicationEngine(self)
-        self.engine.setInitialProperties({"backend": self.backend})
+        width, height = layout.size(layout.expected())       # known before the pages are made: one or two of them
+        self.engine.setInitialProperties({"backend": self.backend, "width": width, "height": height})
         self.backend.refresh()
         self.engine.load(QUrl.fromLocalFile(os.path.join(os.path.dirname(os.path.abspath(__file__)), "qml", "Main.qml")))
         if not self.engine.rootObjects():
@@ -77,4 +78,6 @@ def run():
     window = Window()
     alone = single.Single(APP, window.show, {"toggle": window.toggle, "quit": lambda _token: app.quit()})
     window.show(token)
-    return alone and app.exec()
+    done = app.exec() if alone else 1
+    sys.stdout.flush()
+    os._exit(done)                                       # nothing is left to write, and Qt's taking apart of the pages only makes noise
