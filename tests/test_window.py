@@ -100,18 +100,41 @@ picture("back")
 print("all good" if not wrong else wrong, flush=True)
 sys.stdout.flush(); os._exit(0)
 """
+MOVED = """
+import os, sys, time
+sys.path.insert(0, sys.argv[1])
+from porchlightlib import listening, window
+listening.listening = lambda: []
+app = window.program()
+win = window.Window()
+sizes = []
+
+def look(seconds=1.5):
+    until = time.monotonic() + seconds
+    while time.monotonic() < until:
+        app.processEvents(); time.sleep(.002)
+    sizes.append((win.view.screen().name(), win.view.width()))
+
+win.view.setPosition(0, 0); win.show(); look()             # it comes up on the phone's panel and rests there
+win.view.setPosition(2100, 100); look()                    # and only then goes to the monitor
+win.view.resize(600, 714); look()                          # from here on its size is the owner's
+print(sizes, flush=True); os._exit(0)
+"""
 
 
 def run(kind):
     home = tempfile.mkdtemp()
     sample(home)
-    name, width, height = SCREENS[kind]
+    screens, x = [], 0
+    for name, width, height in [SCREENS["phone"], SCREENS["monitor"]] if kind == "moved" else [SCREENS[kind]]:
+        screens.append({"name": name, "x": x, "y": 0, "width": width, "height": height})
+        x += 2000
     with open(home + "/screens.json", "w", encoding="utf-8") as f:
-        json.dump({"screens": [{"name": name, "x": 0, "y": 0, "width": width, "height": height}]}, f)
+        json.dump({"screens": screens}, f)
     env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY", "XDG_DATA_HOME")}
     env |= {"HOME": home, "XDG_RUNTIME_DIR": tempfile.mkdtemp(), "QT_QPA_PLATFORM": f"offscreen:configfile={home}/screens.json",
             "QT_QUICK_BACKEND": "software", "QT_QPA_PLATFORMTHEME": "KDE", "QT_QUICK_CONTROLS_STYLE": "org.kde.breeze", "LANG": "C.UTF-8"}
-    return subprocess.run([sys.executable, "-B", "-c", USE, os.path.join(HERE, ".."), kind], env=env, capture_output=True, text=True, timeout=60)
+    return subprocess.run([sys.executable, "-B", "-c", MOVED if kind == "moved" else USE, os.path.join(HERE, ".."), kind], env=env, capture_output=True, text=True, timeout=60)
 
 
 @unittest.skipUnless(importlib.util.find_spec("PySide6"), "needs PySide6")
@@ -124,6 +147,10 @@ class WindowTest(unittest.TestCase):
         for s, size in ((screen("DSI-1", 508, 714), (508, 714)), (screen("DP-1", 3840, 2160), (1016, 714)), (screen("DP-1", 800, 600), (508, 714)),
                         (screen("DSI-1", 2000, 2000), (508, 714))):
             self.assertEqual(layout.size(s), size, s.name())
+
+    def test_from_the_panel_to_the_monitor(self):
+        done = run("moved")
+        self.assertIn("[('DSI-1', 508), ('DP-1', 1016), ('DP-1', 600)]", done.stdout, done.stdout + done.stderr)
 
     def test_using_it(self):
         for kind in SCREENS:

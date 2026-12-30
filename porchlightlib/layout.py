@@ -43,9 +43,11 @@ class Layout(QObject):
         window, screen = self.window, self.window.screen()
         if not window.isVisible() or not screen:
             return
-        if own_screen(screen) and window.width() > PANEL[0]:           # no room for two
-            window.resize(*PANEL)
-        elif self.opening and self.tries < 2 and wide(screen) and window.width() < size(screen)[0] - 20:
+        if own_screen(screen):                                         # one page; it can still move on to the monitor: not settled yet
+            if window.width() > PANEL[0]:
+                window.resize(*PANEL)
+            return
+        if self.opening and self.tries < 2 and wide(screen) and window.width() < size(screen)[0] - 20:
             self.again(size(screen))
             return
         self.opening = False
