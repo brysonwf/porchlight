@@ -1,92 +1,45 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// One page at a time on a phone's screen, the app's page beside the list where there is room for both: Kirigami's page row does it.
+// The window. It starts with nothing but the splash, which needs no more than Qt's basics, so that something is in sight at once.
+// KDE's parts take the longest to load: window.py asks for them, prepare(), when the first picture is out, and they come up behind the splash.
 import QtQuick
-import org.kde.kirigami as Kirigami
 
-Kirigami.ApplicationWindow {
+Window {
     id: root
 
     required property var backend
     readonly property bool both: width >= 800
-    readonly property bool pageOpen: pageStack.currentIndex > 0
+    readonly property bool pageOpen: pages !== null && pages.pageOpen
+    property Item pages: null
 
     title: "Porchlight"
     visible: false                                         // window.py shows it, once it has its size
     minimumWidth: 340
     minimumHeight: 400
+    color: palette.window
+
+    function prepare() {
+        if (pages)
+            return
+        const parts = Qt.createComponent("Pages.qml")
+        pages = parts.createObject(contentItem, { backend: backend, width: width, height: height })     // its size first: one page or two
+        if (pages)
+            pages.anchors.fill = contentItem
+        else
+            console.error("the pages could not be loaded: " + parts.errorString())
+    }
 
     function open(gid) {
-        if (!both && pageOpen)                             // not twice for a double tap
-            return
-        backend.choose(gid)
-        page.fromTheTop()
-        if (pageStack.depth < 2)
-            pageStack.push(page)
-        else
-            pageStack.currentIndex = 1
+        prepare()
+        pages.open(gid)
     }
 
     function toList() {
-        pageStack.currentIndex = 0
-        list.fromTheTop()
-    }
-
-    function arrange() {                                   // the page beside the list is never empty
-        if (both && pageStack.depth < 2 && backend.count > 0) {
-            if (!backend.gid)
-                backend.choose(backend.first())
-            pageStack.push(page)
-            pageStack.currentIndex = 0
-        }
-    }
-    onBothChanged: arrange()
-    Component.onCompleted: arrange()
-    Connections {
-        target: root.backend
-        function onCounted() { root.arrange() }
-    }
-
-    pageStack.defaultColumnWidth: both ? Math.floor(width / 2) : width
-    pageStack.popHiddenPages: !both
-    pageStack.globalToolBar.style: Kirigami.ApplicationHeaderStyle.ToolBar
-    pageStack.globalToolBar.showNavigationButtons: both ? Kirigami.ApplicationHeaderStyle.NoNavigationButtons : Kirigami.ApplicationHeaderStyle.ShowBackButton
-    pageStack.initialPage: ListPage {
-        id: list
-        backend: root.backend
-        marks: root.both
-        onChosen: gid => root.open(gid)
-    }
-
-    // On a panel the tool bar is as high as a finger needs (7 mm on a Surface Duo); on a monitor it keeps KDE's own height
-    Binding {
-        when: !root.both
-        root.pageStack.globalToolBar.preferredHeight: Kirigami.Units.gridUnit * 2.5
-        root.pageStack.globalToolBar.toolbarActionHeightMode: Kirigami.ToolBarLayout.AlwaysFill
-    }
-    // and close beside the arrow back, which is drawn smaller than that, the bar goes back too
-    MouseArea {
-        objectName: "Navigate Back"
-        parent: root.pageStack
-        z: 100
-        visible: !root.both && root.pageOpen
-        width: height
-        height: root.pageStack.globalToolBar.preferredHeight
-        onPressed: mouse => {                              // the arrow itself is Kirigami's button
-            const arrow = Kirigami.Units.iconSizes.medium / 2
-            mouse.accepted = Math.max(Math.abs(mouse.x - width / 2), Math.abs(mouse.y - height / 2)) > arrow
-        }
-        onClicked: root.pageStack.goBack()
-    }
-
-    AppPage {
-        id: page
-        visible: false
-        backend: root.backend
-        still: !root.pageStack.columnView.moving
+        prepare()
+        pages.toList()
     }
 
     Shortcut { sequences: [StandardKey.Close]; onActivated: root.close() }
     Shortcut { sequences: [StandardKey.Quit]; onActivated: Qt.quit() }
 
-    Splash { anchors.fill: parent; name: root.title }
+    Splash { anchors.fill: parent; name: root.title; z: 1000 }
 }

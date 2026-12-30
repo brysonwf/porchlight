@@ -39,3 +39,11 @@ class Single(QObject):
     def ActivateAction(self, action, values, _about):        # noqa: N802
         if action in self.actions:
             self.actions[action](str(values[0]) if values else "")
+
+
+def said():
+    """Every answer given so far has left the program: the bus has replied to a question asked after them. Without it a click on the tray icon
+    that closes the window now and then got no answer, and opened a new one."""
+    bus = QDBusConnection.sessionBus()
+    if bus.isConnected():
+        bus.interface().isServiceRegistered("org.freedesktop.DBus")

@@ -2,7 +2,7 @@
 """The Porchlight window, made as KDE's own programs are: Qt with Kirigami, its pages in qml/. Reads the catalog the service writes; the
 switch writes the decision, the service pushes the rule."""
 import os, sys, time
-from PySide6.QtCore import QObject, QTimer, QUrl
+from PySide6.QtCore import QObject, Qt, QTimer, QUrl
 from PySide6.QtGui import QIcon
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuickControls2 import QQuickStyle
@@ -31,7 +31,7 @@ def program():
 class Window(QObject):
     def __init__(self):
         super().__init__()
-        self.backend, self.left = backend.Backend(self), 0
+        self.backend, self.left, self.drawn = backend.Backend(self), 0, False
         self.engine = QQmlApplicationEngine(self)
         width, height = layout.size(layout.expected())       # known before the pages are made: one or two of them
         self.engine.setInitialProperties({"backend": self.backend, "width": width, "height": height})
@@ -42,6 +42,7 @@ class Window(QObject):
         self.view = self.engine.rootObjects()[0]
         self.layout = layout.Layout(self.view)
         self.view.activeChanged.connect(self._front)
+        self.view.frameSwapped.connect(self._drawn, Qt.ConnectionType.QueuedConnection)
         self.look = QTimer(self, interval=1000)
         self.look.timeout.connect(self._looked)
 
@@ -61,6 +62,13 @@ class Window(QObject):
         else:
             self.show(token)
 
+    def _drawn(self):
+        """The first picture is out: now the pages, behind the splash."""
+        if not self.drawn:
+            self.drawn = True
+            self.view.frameSwapped.disconnect(self._drawn)
+            self.view.prepare()
+
     def _front(self):
         self.left = 0 if self.view.isActive() else time.monotonic()
 
@@ -79,5 +87,6 @@ def run():
     alone = single.Single(APP, window.show, {"toggle": window.toggle, "quit": lambda _token: app.quit()})
     window.show(token)
     done = app.exec() if alone else 1
+    single.said()
     sys.stdout.flush()
     os._exit(done)                                       # nothing is left to write, and Qt's taking apart of the pages only makes noise

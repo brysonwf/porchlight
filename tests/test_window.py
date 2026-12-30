@@ -134,7 +134,8 @@ def run(kind):
     env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY", "XDG_DATA_HOME")}
     env |= {"HOME": home, "XDG_RUNTIME_DIR": tempfile.mkdtemp(), "QT_QPA_PLATFORM": f"offscreen:configfile={home}/screens.json",
             "QT_QUICK_BACKEND": "software", "QT_QPA_PLATFORMTHEME": "KDE", "QT_QUICK_CONTROLS_STYLE": "org.kde.breeze", "LANG": "C.UTF-8"}
-    return subprocess.run([sys.executable, "-B", "-c", MOVED if kind == "moved" else USE, os.path.join(HERE, ".."), kind], env=env, capture_output=True, text=True, timeout=60)
+    script = MOVED if kind == "moved" else USE
+    return subprocess.run([sys.executable, "-B", "-c", script, os.path.join(HERE, ".."), kind], env=env, capture_output=True, text=True, timeout=60)
 
 
 @unittest.skipUnless(importlib.util.find_spec("PySide6"), "needs PySide6")
