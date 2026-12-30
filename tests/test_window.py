@@ -149,6 +149,13 @@ class WindowTest(unittest.TestCase):
                         (screen("DSI-1", 2000, 2000), (508, 714))):
             self.assertEqual(layout.size(s), size, s.name())
 
+    def test_where_it_really_is(self):
+        from porchlightlib import layout
+        panel, monitor = Some(devicePixelRatio=lambda: 3.0), Some(devicePixelRatio=lambda: 1.0)
+        for said, scale, really in ((panel, 2.65, panel), (panel, 1.0, monitor), (monitor, 1.0, monitor), (monitor, 2.65, panel), (monitor, 2.0, monitor)):
+            window = Some(screen=lambda said=said: said, devicePixelRatio=lambda scale=scale: scale)
+            self.assertIs(layout.where(window, [panel, monitor]), really, (said, scale))
+
     def test_from_the_panel_to_the_monitor(self):
         done = run("moved")
         self.assertIn("[('DSI-1', 508), ('DP-1', 1016), ('DP-1', 600)]", done.stdout, done.stdout + done.stderr)

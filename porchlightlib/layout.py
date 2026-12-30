@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """How big the window opens: one screen of a Surface Duo on the phone's own panel, both screens side by side on a monitor. One page or two is
 the QML's part and follows the window's width; the frame with its close button is KWin's: it draws one on a monitor and none on a panel."""
+import math
 from PySide6.QtCore import QObject, QTimer
 from PySide6.QtGui import QGuiApplication
 
@@ -28,6 +29,15 @@ def expected():
     return next((s for s in screens if wide(s)), screens[0] if screens else None)
 
 
+def where(window, screens=None):
+    """The screen the window is really on. KWin can name a panel and the monitor in one breath when a window comes up, and Qt 6.8 then stays with
+    the first; the scale KWin gave the window is right. A screen tells its own scale only as a whole number, rounded up."""
+    said, scale = window.screen(), math.ceil(window.devicePixelRatio() - .01)
+    if not said or said.devicePixelRatio() == scale:
+        return said
+    return next((s for s in screens or QGuiApplication.screens() if s.devicePixelRatio() == scale), said)
+
+
 class Layout(QObject):
     """Every opening as big as the first one; after that its size is the owner's."""
     def __init__(self, window):
@@ -40,7 +50,7 @@ class Layout(QObject):
         window.visibleChanged.connect(lambda *_: self.timer.start())
 
     def settled(self):
-        window, screen = self.window, self.window.screen()
+        window, screen = self.window, where(self.window)
         if not window.isVisible() or not screen:
             return
         if own_screen(screen):                                         # one page; it can still move on to the monitor: not settled yet
