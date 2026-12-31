@@ -1,60 +1,80 @@
 # Porchlight
 
-A phone firewall that stays out of the way, built on [OpenSnitch](https://github.com/evilsocket/opensnitch). Version 0.4.
+A phone firewall that stays out of the way: every app may connect until you say no. Built on [OpenSnitch](https://github.com/evilsocket/opensnitch).
+Version 0.5.2, for Debian 13 with KDE Plasma.
 
-- Every new connection is **allowed** and written down; nothing waits for an answer.
-- The first time an app connects, a **notification** says so ("Firefox connected to example.com"), with a **Deny** button.
-- The **Porchlight app** is one list: every app's icon and name, whether it is allowed, whether it came with the phone or was
-  installed later, when it last connected, and an arrow up when it connects out and down when it listens on the phone. A menu sets
-  the order. In a very wide window the list has columns, with the first time, how often and where to; tap a heading to sort. Tap an app
-  for its own page, with all of that and the switch that blocks it from connecting out: the list itself has nothing to touch by
-  accident while scrolling.
-- The way **in** is only shown, not blocked: OpenSnitch judges what goes out. A listener of the system or another user shows its
-  port when its program cannot be seen.
-- An icon in the **tray**, where the desktop has one: gray, or green while a new app waits for your yes or no. A click opens Porchlight,
-  another one closes it. Quit closes the window and takes the icon away; the firewall goes on.
-- The window has a close button on a monitor and none on the phone; Ctrl+W and Alt+F4 close it too.
-- **One screen or two.** On a phone's screen one page at a time. On a monitor the window is both screens of a Surface Duo: the apps on
-  the left, the chosen app's page on the right, with larger text where a monitor's points are small. Made narrower it is one page again.
+![The window on a monitor: the list of apps beside one app's page. Below it the same pages, one at a time, on a phone's screen.](docs/porchlight.png)
 
-Porchlight judges by **who is asking**, not by program and address: your carrier (named from the SIM), the system (updates, the
-clock, network checks), each installed app with its helper programs, and each unknown program by itself.
+*Made-up apps. On top a monitor, below a phone's screen: the list, then the app you tapped.*
 
-OpenSnitch's daemon does the hard part: it sees each new connection, finds the program behind it, and enforces the rules.
-Porchlight takes the place of its window and speaks the daemon's own protocol.
+## Using it
 
-The window is made with KDE's toolkit, Qt 6 and Kirigami.
-Used on the Surface Duo 2 with KDE Plasma (Debian 13, on OpenDuo's drivers); nothing in it is made for one phone.
+- **A new app connects:** it is let through, and a notification says so ("Weather connected to api.weather.example"), with a **Deny** button.
+- **Block an app, or allow it again:** tap it in the list and turn its switch. It takes a few seconds to count.
+- **The list** shows each app, whether it is allowed, whether it came with the phone or was installed later, and when it was last used.
+  ↑ means it connects out, ↓ that it listens for others. The button at the top changes the order.
+- **An app's page** also shows when it first connected, how often, its program and where to.
+- **The tray icon** is green when a new app has connected and you have not looked yet, else gray. A click opens the window, another closes it.
+  Quit takes the window and the icon away; the firewall goes on.
+
+On a monitor the list and the app's page stand side by side, on a phone's screen one at a time. A very wide window shows the list in columns; click a
+heading to sort. Colors, fonts and the 12 or 24 hour clock follow your KDE settings.
+
+Porchlight goes by **who is asking**. Your carrier's services count as one, so do the system's (updates, the clock, network checks), and each app counts
+together with its helper programs. Any other program has its own line.
 
 ## Install
 
-Debian 13 or newer:
+There is no ready-made package yet; you build it, which takes a moment. You need Debian 13 and a kernel with `nfqueue`: Debian's own has it, a phone's may not.
 
+    sudo apt install git
+    git clone https://github.com/brysonwf/porchlight
+    cd porchlight
     sh tools/build-deb.sh
     sudo apt install ./dist/porchlight_*_all.deb
-    systemctl --user enable --now porchlight      # as yourself, not root
 
-Then open Porchlight from the app list. OpenSnitch's own window leaves the menu and no longer starts by itself, because the two
-cannot run at the same time; its package stays, since Porchlight uses its protocol files.
+This also installs OpenSnitch, which does the blocking. Its own window must not run beside Porchlight. It is gone from the menu, but still starts
+when you log in; this stops it:
 
-The kernel must be able to queue connections for a program (`nfqueue`). Debian's own kernel can; a phone's kernel may not.
+    mkdir -p ~/.config/autostart
+    printf '[Desktop Entry]\nType=Application\nName=OpenSnitch\nExec=opensnitch-ui\nHidden=true\n' > ~/.config/autostart/opensnitch_ui.desktop
 
-Without a package: `sudo sh install.sh` puts the same files in the same places; what else is needed stands in `tools/build-deb.sh`.
+Then start Porchlight's background part, as yourself and not as root, and open Porchlight from the app list:
 
-## Groups
+    systemctl --user enable --now porchlight
 
-Add or change groups in `/etc/porchlight/groups.json` or `~/.config/porchlight/groups.json`:
+**Update:** close the window, then in the same folder:
+
+    git pull
+    rm -rf dist
+    sh tools/build-deb.sh
+    sudo apt install ./dist/porchlight_*_all.deb
+    systemctl --user daemon-reload
+    systemctl --user restart porchlight
+
+**Remove:** `sudo apt remove porchlight`. OpenSnitch stays, and so do the rules, blocked apps included: they are the files `porchlight-*.json` in
+`/etc/opensnitchd/rules`.
+
+**The older window:** up to 0.4.3 it was made with GTK. To go back, run `git checkout fecac4d`, then the update steps from `rm -rf dist` on, with
+`--allow-downgrades` after `apt install`. `git switch main` and the update steps bring you forward again. Your list and your choices stay.
+
+## What it cannot do
+
+- **Block the way in.** Apps that listen are only shown; OpenSnitch judges what goes out.
+- **See Android apps (Waydroid).** Their traffic passes by OpenSnitch.
+- **Tell apart apps that share one program.** Block one web app that runs in Chrome, and Chrome and the others are blocked too.
+
+Tested on a Surface Duo 2 with KDE Plasma 6.3, with its own screens and on a monitor. The 0.5 window has passed its touch tests on a simulated Duo;
+with a real finger on the phone it is not tried yet. Other desktops are not tested.
+
+## Your own groups
+
+To let several programs count as one, name them in `~/.config/porchlight/groups.json` (or, for everybody, `/etc/porchlight/groups.json`), then restart
+the background part with `systemctl --user restart porchlight`:
 
     {"backup": {"title": "Your backup wants to connect", "why": "Nightly backups.", "processes": ["restic", "rclone"]}}
 
-`PORCHLIGHT_SOCKET` sets the socket (default `unix:///tmp/osui.sock`, the daemon's `Server.Address`).
-
-What Porchlight saw and decided is in `~/.local/share/porchlight/`; the rules themselves are files in `/etc/opensnitchd/rules`.
-
-## Not yet
-
-**Android apps (Waydroid):** their traffic is forwarded from the container, not sent by a program on the phone, so OpenSnitch does
-not see it.
+What Porchlight saw and what you decided is in `~/.local/share/porchlight/`, only on your device.
 
 ## License
 
